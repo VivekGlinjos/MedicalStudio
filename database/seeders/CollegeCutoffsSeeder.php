@@ -14,6 +14,7 @@ class CollegeCutoffsSeeder extends Seeder
     {
         $this->command->info('Seeding colleges and cutoff marks from client Excel data without duplicates...');
         Artisan::call('import:client-data', [], $this->command->getOutput());
+        Artisan::call('import:missing-data', [], $this->command->getOutput());
         $this->command->info('CollegeCutoffsSeeder completed successfully.');
     }
 }
