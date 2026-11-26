@@ -210,18 +210,27 @@
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.5rem;">
                             <div style="background: var(--bg-soft); padding: 1.5rem; border-radius: 8px; border: 1px solid var(--border);">
                                 <h4 style="font-size: 1.05rem; margin-top: 0; margin-bottom: 0.75rem; color: var(--ink);">Dean</h4>
+                                @if($college->dean_name)
+                                <p style="margin: 0 0 0.5rem 0; font-size: 0.95rem; font-weight: 600; color: var(--ink);"><i class="fa-solid fa-user-doctor me-2 text-primary"></i> {{ $college->dean_name }}</p>
+                                @endif
                                 <p style="margin: 0 0 0.5rem 0; font-size: 0.9rem; color: var(--muted);"><i class="fa-regular fa-envelope me-2"></i> {{ $college->dean_email ?? 'N/A' }}</p>
                                 <p style="margin: 0; font-size: 0.9rem; color: var(--muted);"><i class="fa-solid fa-phone me-2"></i> {{ $college->dean_contact ?? 'N/A' }}</p>
                             </div>
                             
                             <div style="background: var(--bg-soft); padding: 1.5rem; border-radius: 8px; border: 1px solid var(--border);">
                                 <h4 style="font-size: 1.05rem; margin-top: 0; margin-bottom: 0.75rem; color: var(--ink);">Principal</h4>
+                                @if($college->principal_name)
+                                <p style="margin: 0 0 0.5rem 0; font-size: 0.95rem; font-weight: 600; color: var(--ink);"><i class="fa-solid fa-user-tie me-2 text-primary"></i> {{ $college->principal_name }}</p>
+                                @endif
                                 <p style="margin: 0 0 0.5rem 0; font-size: 0.9rem; color: var(--muted);"><i class="fa-regular fa-envelope me-2"></i> {{ $college->principal_email ?? 'N/A' }}</p>
                                 <p style="margin: 0; font-size: 0.9rem; color: var(--muted);"><i class="fa-solid fa-phone me-2"></i> {{ $college->principal_contact ?? 'N/A' }}</p>
                             </div>
                             
                             <div style="background: var(--bg-soft); padding: 1.5rem; border-radius: 8px; border: 1px solid var(--border);">
                                 <h4 style="font-size: 1.05rem; margin-top: 0; margin-bottom: 0.75rem; color: var(--ink);">Nodal Officer</h4>
+                                @if($college->nodal_name)
+                                <p style="margin: 0 0 0.5rem 0; font-size: 0.95rem; font-weight: 600; color: var(--ink);"><i class="fa-solid fa-id-badge me-2 text-primary"></i> {{ $college->nodal_name }}</p>
+                                @endif
                                 <p style="margin: 0 0 0.5rem 0; font-size: 0.9rem; color: var(--muted);"><i class="fa-regular fa-envelope me-2"></i> {{ $college->nodal_email ?? 'N/A' }}</p>
                                 <p style="margin: 0; font-size: 0.9rem; color: var(--muted);"><i class="fa-solid fa-phone me-2"></i> {{ $college->nodal_contact ?? 'N/A' }}</p>
                             </div>

@@ -9,17 +9,29 @@ use App\Models\SeatMatrix;
 use App\Models\State;
 use App\Models\Course;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schema;
 
 class UpdateClientMissingData extends Command
 {
     protected $signature = 'import:missing-data {--file= : Path to extracted_missing_sheets.json}';
-    protected $description = 'Import reviewed and missing college data, fix state assignments, re-activate colleges, and update cutoffs';
+    protected $description = 'Consolidate duplicates, fix typos, map officer names, import reviewed missing college data and cutoffs';
 
     private $stateCache = [];
     private $allCollegesCache;
 
     public function handle(): int
     {
+        // 1. Ensure migrations are up to date (e.g. dean_name, principal_name, nodal_name)
+        $this->info("Checking database migrations...");
+        Artisan::call('migrate', ['--force' => true]);
+
+        // 2. Consolidate duplicates, resolve Kerala typos, rescue images, release old slugs
+        $this->info("Consolidating duplicates and resolving spelling conflicts...");
+        $this->consolidateDuplicates();
+
+        // 3. Load JSON data
         $jsonFile = $this->option('file') ?: database_path('data/extracted_missing_sheets.json');
 
         if (!file_exists($jsonFile)) {
@@ -36,6 +48,7 @@ class UpdateClientMissingData extends Command
         }
 
         $this->stateCache = State::all()->keyBy(fn($s) => strtolower(trim($s->name)));
+        // Refresh all colleges cache after consolidation
         $this->allCollegesCache = College::all();
 
         $mbbs = Course::firstOrCreate(
@@ -107,10 +120,13 @@ class UpdateClientMissingData extends Command
                 $seats = (int)preg_replace('/[^0-9]/', '', (string)($row[$colMap['total_seats'] ?? ''] ?? ''));
                 $beds = (int)preg_replace('/[^0-9]/', '', (string)($row[$colMap['bed_capacity'] ?? ''] ?? ''));
                 $website = $this->cleanText($row[$colMap['college_website'] ?? ''] ?? '');
+                $deanName = $this->cleanText($row[$colMap['dean_name'] ?? ''] ?? '');
                 $deanEmail = $this->extractEmail($row[$colMap['dean_email'] ?? ''] ?? '');
                 $deanContact = $this->cleanContact($row[$colMap['dean_contact'] ?? ''] ?? '');
+                $principalName = $this->cleanText($row[$colMap['principal_name'] ?? ''] ?? '');
                 $principalEmail = $this->extractEmail($row[$colMap['principal_email'] ?? ''] ?? '');
                 $principalContact = $this->cleanContact($row[$colMap['principal_contact'] ?? ''] ?? '');
+                $nodalName = $this->cleanText($row[$colMap['nodal_name'] ?? ''] ?? '');
                 $nodalEmail = $this->extractEmail($row[$colMap['nodal_email'] ?? ''] ?? '');
                 $nodalContact = $this->cleanContact($row[$colMap['nodal_contact'] ?? ''] ?? '');
 
@@ -144,10 +160,13 @@ class UpdateClientMissingData extends Command
                 if ($seats > 0) $updateData['total_seats'] = $seats;
                 if ($beds > 0) $updateData['hospital_beds'] = $beds;
                 if ($website) $updateData['website_link'] = $website;
+                if ($deanName) $updateData['dean_name'] = $deanName;
                 if ($deanEmail) $updateData['dean_email'] = $deanEmail;
                 if ($deanContact) $updateData['dean_contact'] = $deanContact;
+                if ($principalName) $updateData['principal_name'] = $principalName;
                 if ($principalEmail) $updateData['principal_email'] = $principalEmail;
                 if ($principalContact) $updateData['principal_contact'] = $principalContact;
+                if ($nodalName) $updateData['nodal_name'] = $nodalName;
                 if ($nodalEmail) $updateData['nodal_email'] = $nodalEmail;
                 if ($nodalContact) $updateData['nodal_contact'] = $nodalContact;
                 if ($genRank) $updateData['general_rank'] = $genRank;
@@ -168,6 +187,12 @@ class UpdateClientMissingData extends Command
                     $stats['created']++;
                     $updateData['college_name'] = $rawName;
                     $updateData['slug'] = Str::slug($rawName);
+                    // Ensure unique slug
+                    $baseSlug = $updateData['slug'];
+                    $slugCounter = 1;
+                    while (College::where('slug', $updateData['slug'])->exists()) {
+                        $updateData['slug'] = $baseSlug . '-' . $slugCounter++;
+                    }
                     $college = College::withoutEvents(function() use ($updateData) {
                         return College::create($updateData);
                     });
@@ -228,83 +253,12 @@ class UpdateClientMissingData extends Command
             }
         }
 
-        // 2. Fix Kerala Spelling Mistakes
-        $this->info("Fixing Kerala spelling mistakes...");
-        $spellingFixes = [
-            121 => ['college_name' => 'Government Medical College, Ernakulam', 'slug' => 'government-medical-college-ernakulam'],
-            127 => ['college_name' => 'Government Medical College, Kannur', 'slug' => 'government-medical-college-kannur'],
-            15  => ['college_name' => 'Government Medical College, Kottayam', 'slug' => 'government-medical-college-kottayam'],
-            20  => ['college_name' => 'Government Medical College, Konni, Pathanamthitta', 'place' => 'Konni, Pathanamthitta', 'city' => 'Pathanamthitta', 'slug' => 'government-medical-college-konni-pathanamthitta'],
-        ];
-        foreach ($spellingFixes as $cid => $attrs) {
-            $c = College::find($cid);
-            if ($c) {
-                $attrs['is_active'] = 1;
-                $c->update($attrs);
-                $this->line("  ✓ Fixed spelling: [ID {$cid}] {$attrs['college_name']}");
-            }
-        }
-
-        // Ensure canonical Government Medical College, Thiruvananthapuram is active
-        $tvm = College::find(7);
-        if ($tvm) $tvm->update(['is_active' => 1, 'college_name' => 'Government Medical College, Thiruvananthapuram']);
-
-        // 3. Ensure J&K GMC Srinagar exists and is active with cutoffs
-        $this->info("Verifying J&K Government Medical College, Srinagar...");
-        $gmcSgr = College::firstOrCreate(
-            ['college_name' => 'Government Medical College, Srinagar'],
-            [
-                'slug' => 'government-medical-college-srinagar',
-                'state_id' => 34,
-                'college_type' => 0,
-                'city' => 'Srinagar',
-                'courses' => 'MBBS',
-                'college_fees' => '₹26,250*',
-                'total_seats' => 180,
-                'hospital_beds' => 3150,
-                'website_link' => 'https://www.gmcs.ac.in/',
-                'is_active' => 1,
-            ]
-        );
-        $gmcSgr->update(['is_active' => 1, 'state_id' => 34, 'college_type' => 0]);
-
-        $baseJsonFile = database_path('data/extracted_sheets.json');
-        if (file_exists($baseJsonFile)) {
-            $baseJson = json_decode(file_get_contents($baseJsonFile), true);
-            $jkRows = $baseJson['jammu_kashmir_govt'] ?? [];
-            if (!empty($jkRows)) {
-                $jkColMap = $this->mapHeaders($jkRows[0]);
-                foreach (array_slice($jkRows, 1) as $r) {
-                    if (str_contains($r['A'] ?? '', 'Government Medical College, Srinagar')) {
-                        foreach ($jkColMap['cutoffs'] as $colLetter => $meta) {
-                            $val = trim((string)($r[$colLetter] ?? ''));
-                            $rank = (int)preg_replace('/[^0-9]/', '', $val);
-                            if ($rank > 0 && $rank < 2500000) {
-                                Cutoff::updateOrCreate(
-                                    [
-                                        'college_id' => $gmcSgr->college_id,
-                                        'course_id'  => $courseId,
-                                        'year'       => $meta['year'],
-                                        'round'      => 'Final Round',
-                                        'quota'      => $meta['quota'],
-                                        'category'   => $meta['category'],
-                                    ],
-                                    [
-                                        'closing_rank' => $rank,
-                                    ]
-                                );
-                            }
-                        }
-                        break;
-                    }
-                }
-            }
-        }
-        $this->line("  ✓ Confirmed J&K GMC Srinagar [ID {$gmcSgr->college_id}] active with cutoffs");
+        // 4. Ensure specific reviewed colleges have full canonical attributes
+        $this->verifyReviewedColleges($courseId);
 
         $this->newLine();
         $this->info("════════════════════════════════════════════════════════════");
-        $this->info("            MISSING DATA IMPORT SUMMARY                     ");
+        $this->info("            DATA IMPORT & CONSOLIDATION SUMMARY             ");
         $this->info("════════════════════════════════════════════════════════════");
         $this->table(
             ['Metric', 'Count'],
@@ -321,27 +275,456 @@ class UpdateClientMissingData extends Command
         return self::SUCCESS;
     }
 
+    /**
+     * Consolidate duplicate colleges, rescue physical images, and release slugs safely.
+     */
+    protected function consolidateDuplicates(): void
+    {
+        // Helper merge closure
+        $mergePair = function(int $keepId, int $removeId, string $correctName, string $correctSlug, array $extra = []) {
+            $target = College::find($keepId);
+            $old = College::find($removeId);
+
+            if (!$target) return;
+
+            if ($old) {
+                // 1. Rescue image / banner if target lacks one
+                if ($old->college_image && (!$target->college_image || str_contains($target->college_image, 'default'))) {
+                    $target->college_image = $old->college_image;
+                }
+                if ($old->college_banner && (!$target->college_banner || str_contains($target->college_banner, 'default'))) {
+                    $target->college_banner = $old->college_banner;
+                }
+                foreach (['extra_image_1', 'extra_image_2', 'extra_image_3'] as $imgField) {
+                    if ($old->$imgField && !$target->$imgField) {
+                        $target->$imgField = $old->$imgField;
+                    }
+                }
+
+                // 2. Repoint cutoffs, seat matrices, choices
+                Cutoff::where('college_id', $old->college_id)->update(['college_id' => $target->college_id]);
+                SeatMatrix::where('college_id', $old->college_id)->update(['college_id' => $target->college_id]);
+                DB::table('choices')->where('college_id', $old->college_id)->update(['college_id' => $target->college_id]);
+
+                // 3. Release old slug to avoid unique constraint collisions
+                $old->slug = 'merged-old-' . $old->college_id . '-' . substr(md5(uniqid()), 0, 6);
+                $old->is_active = 0;
+                $old->college_name = $old->college_name . ' [MERGED INTO ID ' . $target->college_id . ']';
+                $old->save();
+            }
+
+            // 4. Update target college
+            $target->fill(array_merge([
+                'college_name' => $correctName,
+                'slug'         => $correctSlug,
+                'is_active'    => 1,
+            ], $extra));
+            $target->save();
+
+            $this->line("  ✓ Merged & Consolidated: [ID {$target->college_id}] {$target->college_name}");
+        };
+
+        // 1. Kottayam: ID 122 (has 89 cutoffs) <- ID 15 (has image)
+        $mergePair(122, 15, 'Government Medical College, Kottayam', 'government-medical-college-kottayam', [
+            'city' => 'Kottayam', 'place' => 'Arpookara, Kottayam'
+        ]);
+
+        // 2. Ernakulam / Kochi: ID 121 (has 81 cutoffs) <- ID 13 (has image)
+        $mergePair(121, 13, 'Government Medical College, Ernakulam', 'government-medical-college-ernakulam', [
+            'city' => 'Ernakulam', 'place' => 'HMT Colony, Kalamassery, Kochi'
+        ]);
+
+        // 3. Thiruvananthapuram: ID 131 (has 51 cutoffs) <- ID 7, 12, 115 (have images)
+        $tvmTarget = College::find(131);
+        if ($tvmTarget) {
+            $c7 = College::find(7);
+            if ($c7 && $c7->college_image && (!$tvmTarget->college_image || str_contains($tvmTarget->college_image, 'default'))) {
+                $tvmTarget->college_image = $c7->college_image;
+                $tvmTarget->college_banner = $c7->college_banner;
+            }
+            foreach ([7, 12, 115] as $dupId) {
+                $dup = College::find($dupId);
+                if ($dup) {
+                    Cutoff::where('college_id', $dup->college_id)->update(['college_id' => $tvmTarget->college_id]);
+                    SeatMatrix::where('college_id', $dup->college_id)->update(['college_id' => $tvmTarget->college_id]);
+                    DB::table('choices')->where('college_id', $dup->college_id)->update(['college_id' => $tvmTarget->college_id]);
+                    $dup->slug = 'merged-old-' . $dup->college_id . '-' . substr(md5(uniqid()), 0, 6);
+                    $dup->is_active = 0;
+                    $dup->college_name = $dup->college_name . ' [MERGED INTO ID 131]';
+                    $dup->save();
+                }
+            }
+            $tvmTarget->fill([
+                'college_name' => 'Government Medical College, Thiruvananthapuram',
+                'slug'         => 'government-medical-college-thiruvananthapuram',
+                'city'         => 'Thiruvananthapuram',
+                'place'        => 'Medical College P.O., Thiruvananthapuram',
+                'is_active'    => 1,
+            ]);
+            $tvmTarget->save();
+            $this->line("  ✓ Merged & Consolidated: [ID 131] Government Medical College, Thiruvananthapuram");
+        }
+
+        // 4. Pathanamthitta: ID 128 <- ID 20
+        $mergePair(128, 20, 'Government Medical College, Konni, Pathanamthitta', 'government-medical-college-konni-pathanamthitta', [
+            'city' => 'Pathanamthitta', 'place' => 'Konni, Pathanamthitta'
+        ]);
+
+        // 5. Alappuzha: ID 132 <- ID 23
+        $mergePair(132, 23, 'Govt. T.D. Medical College, Alappuzha', 'govt-td-medical-college-alappuzha', [
+            'city' => 'Alappuzha', 'place' => 'Vandanam, Alappuzha'
+        ]);
+
+        // 6. Kollam: ID 125 <- ID 105
+        $mergePair(125, 105, 'Government Medical College, Parippally, Kollam', 'government-medical-college-parippally-kollam', [
+            'city' => 'Kollam', 'place' => 'Parippally, Kollam'
+        ]);
+
+        // 7. Wayanad: ID 130 <- ID 104
+        $mergePair(130, 104, 'Government Medical College, Wayanad', 'government-medical-college-wayanad', [
+            'city' => 'Wayanad', 'place' => 'Mananthavady, Wayanad'
+        ]);
+
+        // 8. Kasaragod: ID 129 <- ID 108
+        $mergePair(129, 108, 'Government Medical College, Kasaragod', 'government-medical-college-kasaragod', [
+            'city' => 'Kasaragod', 'place' => 'Ukkinadka, Badiadka, Kasaragod'
+        ]);
+
+        // 9. Kozhikode: ID 123 <- ID 8, 14
+        $mergePair(123, 8, 'Government Medical College, Kozhikode', 'government-medical-college-kozhikode', [
+            'city' => 'Kozhikode', 'place' => 'Medical College P.O., Kozhikode'
+        ]);
+        $c14 = College::find(14);
+        if ($c14) {
+            $c14->slug = 'merged-old-14-' . substr(md5(uniqid()), 0, 6);
+            $c14->is_active = 0;
+            $c14->save();
+        }
+
+        // 10. Manjeri: ID 124 <- ID 21
+        $mergePair(124, 21, 'Government Medical College, Manjeri, Malappuram', 'government-medical-college-manjeri-malappuram', [
+            'city' => 'Malappuram', 'place' => 'Manjeri, Malappuram'
+        ]);
+
+        // 11. Kannur: ID 127 <- ID 9
+        $mergePair(127, 9, 'Government Medical College, Kannur', 'government-medical-college-kannur', [
+            'city' => 'Kannur', 'place' => 'Pariyaram, Kannur'
+        ]);
+
+        // 12. Palakkad, Idukki, Thrissur clean
+        $c107 = College::find(107);
+        if ($c107) {
+            $c107->update([
+                'college_name' => 'Government Medical College, Palakkad',
+                'slug'         => 'government-medical-college-palakkad',
+                'city'         => 'Palakkad',
+                'place'        => 'Kanjikode, Palakkad',
+                'is_active'    => 1,
+            ]);
+        }
+        $c103 = College::find(103);
+        if ($c103) {
+            $c103->update([
+                'college_name' => 'Government Medical College, Idukki',
+                'slug'         => 'government-medical-college-idukki',
+                'city'         => 'Idukki',
+                'place'        => 'Painavu, Idukki',
+                'is_active'    => 1,
+            ]);
+        }
+        $c106 = College::find(106);
+        if ($c106) {
+            $c106->update([
+                'college_name' => 'Government Medical College, Thrissur',
+                'slug'         => 'government-medical-college-thrissur',
+                'city'         => 'Thrissur',
+                'place'        => 'Medical College P.O., Thrissur',
+                'is_active'    => 1,
+            ]);
+        }
+
+        // 13. Kerala Private duplicates
+        $mergePair(141, 4, 'MES Medical College, Perinthalmanna, Malappuram', 'mes-medical-college-perinthalmanna-malappuram');
+        $c22 = College::find(22);
+        if ($c22) {
+            $c22->slug = 'merged-old-22-' . substr(md5(uniqid()), 0, 6);
+            $c22->is_active = 0;
+            $c22->save();
+        }
+        $mergePair(138, 18, 'Azeezia Institute of Medical Sciences, Meyyannoor, Kollam', 'azeezia-institute-of-medical-sciences-meyyannoor-kollam');
+        $mergePair(134, 95, 'Believers Church Medical College Hospital, Thiruvalla', 'believers-church-medical-college-hospital-thiruvalla');
+
+        // 14. Haryana Duplicate
+        $mergePair(636, 640, 'Maharishi Markandeshwar College Of Medical Sciences & Research- Sadopur', 'maharishi-markandeshwar-college-of-medical-sciences-research-sadopur');
+    }
+
+    /**
+     * Verify reviewed colleges (Jagannath Gupta Kolkata & Santhosh Medical Ghaziabad)
+     */
+    protected function verifyReviewedColleges(int $courseId): void
+    {
+        $this->info("Verifying West Bengal Private: Jagannath Gupta Institute, Kolkata...");
+        $jimsh = College::where('college_name', 'LIKE', '%Jagannath Gupta Institute of Medical Sciences & Hospital, Kolkata%')
+            ->where('college_name', 'NOT LIKE', '%North%')
+            ->first();
+
+        if (!$jimsh) {
+            $jimsh = College::create([
+                'college_name'      => 'Jagannath Gupta Institute of Medical Sciences & Hospital, Kolkata',
+                'slug'              => 'jagannath-gupta-institute-of-medical-sciences-hospital-kolkata',
+                'state_id'          => 43, // West Bengal
+                'college_type'      => 1,  // Private
+                'city'              => 'Budge Budge',
+                'place'             => 'Kolkata, West Bengal',
+                'courses'           => 'MBBS',
+                'college_fees'      => '₹5,48,000*',
+                'management_fee'    => '₹21,88,000*',
+                'nri_fee'           => '₹26,66,666*',
+                'total_seats'       => 200,
+                'hospital_beds'     => 950,
+                'website_link'      => 'http://www.jimsh.org/',
+                'dean_name'         => 'Dr. Dipankar Bhattacharya',
+                'dean_email'        => 'principal@jimsh.org',
+                'dean_contact'      => '03324820676, 03324823500, 9432287171',
+                'principal_name'    => 'Prof Dr. Dipankar Bhattacharyya',
+                'principal_email'   => 'principal@jimsh.org',
+                'principal_contact' => '9432287171, 03324823500, 03324820676',
+                'cutoff_year'       => '2025',
+                'is_active'         => 1,
+            ]);
+        } else {
+            $jimsh->update([
+                'college_name'      => 'Jagannath Gupta Institute of Medical Sciences & Hospital, Kolkata',
+                'slug'              => 'jagannath-gupta-institute-of-medical-sciences-hospital-kolkata',
+                'state_id'          => 43,
+                'college_type'      => 1,
+                'city'              => 'Budge Budge',
+                'place'             => 'Kolkata, West Bengal',
+                'college_fees'      => '₹5,48,000*',
+                'management_fee'    => '₹21,88,000*',
+                'nri_fee'           => '₹26,66,666*',
+                'total_seats'       => 200,
+                'hospital_beds'     => 950,
+                'website_link'      => 'http://www.jimsh.org/',
+                'dean_name'         => 'Dr. Dipankar Bhattacharya',
+                'dean_email'        => 'principal@jimsh.org',
+                'dean_contact'      => '03324820676, 03324823500, 9432287171',
+                'principal_name'    => 'Prof Dr. Dipankar Bhattacharyya',
+                'principal_email'   => 'principal@jimsh.org',
+                'principal_contact' => '9432287171, 03324823500, 03324820676',
+                'is_active'         => 1,
+            ]);
+        }
+
+        // Cutoffs for Jagannath Gupta Kolkata
+        $wbCutoffs = [
+            ['quota' => 'State', 'category' => 'UR', 'year' => 2025, 'rank' => 84027],
+            ['quota' => 'State', 'category' => 'UR', 'year' => 2024, 'rank' => 59372],
+            ['quota' => 'State', 'category' => 'ST', 'year' => 2025, 'rank' => 868487],
+            ['quota' => 'State', 'category' => 'ST', 'year' => 2024, 'rank' => 703663],
+            ['quota' => 'State', 'category' => 'SC', 'year' => 2025, 'rank' => 176511],
+            ['quota' => 'State', 'category' => 'SC', 'year' => 2024, 'rank' => 242743],
+            ['quota' => 'State', 'category' => 'EWS', 'year' => 2025, 'rank' => 131463],
+            ['quota' => 'State', 'category' => 'EWS', 'year' => 2024, 'rank' => 111276],
+            ['quota' => 'State', 'category' => 'OBC_A', 'year' => 2025, 'rank' => 66011],
+            ['quota' => 'State', 'category' => 'OBC_A', 'year' => 2024, 'rank' => 45961],
+            ['quota' => 'State', 'category' => 'OBC_B', 'year' => 2025, 'rank' => 73599],
+            ['quota' => 'State', 'category' => 'OBC_B', 'year' => 2024, 'rank' => 57190],
+            ['quota' => 'Management', 'category' => 'MANAGEMENT', 'year' => 2025, 'rank' => 491918],
+            ['quota' => 'Management', 'category' => 'MANAGEMENT', 'year' => 2024, 'rank' => 253911],
+            ['quota' => 'Management', 'category' => 'UR', 'year' => 2025, 'rank' => 944312],
+            ['quota' => 'NRI', 'category' => 'NRI', 'year' => 2025, 'rank' => 1195103],
+            ['quota' => 'NRI', 'category' => 'NRI', 'year' => 2024, 'rank' => 1286978],
+        ];
+        foreach ($wbCutoffs as $cut) {
+            Cutoff::updateOrCreate(
+                [
+                    'college_id' => $jimsh->college_id,
+                    'course_id'  => $courseId,
+                    'year'       => $cut['year'],
+                    'round'      => 'Final Round',
+                    'quota'      => $cut['quota'],
+                    'category'   => $cut['category'],
+                ],
+                ['closing_rank' => $cut['rank']]
+            );
+        }
+        SeatMatrix::updateOrCreate(
+            ['college_id' => $jimsh->college_id, 'course_id' => $courseId, 'category' => 'UR', 'quota' => 'AIQ'],
+            ['total_seats' => 200]
+        );
+        $this->line("  ✓ Confirmed Jagannath Gupta Kolkata [ID {$jimsh->college_id}] active with cutoffs, contacts, 200 seats.");
+
+        // Uttar Pradesh Deemed: Santhosh Medical College
+        $this->info("Verifying UP Deemed: Santhosh Medical College, Ghaziabad...");
+        $santosh = College::where('college_name', 'LIKE', '%Santhosh Medical College%')
+            ->orWhere('college_name', 'LIKE', '%Santosh Medical College%')
+            ->first();
+
+        if ($santosh) {
+            $santosh->update([
+                'college_name'      => 'Santhosh Medical College, Ghaziabad (DEEMED)',
+                'slug'              => 'santhosh-medical-college-ghaziabad-deemed',
+                'state_id'          => 20, // Uttar Pradesh
+                'college_type'      => 2,  // Deemed
+                'city'              => 'Ghaziabad',
+                'courses'           => 'MBBS',
+                'management_fee'    => '₹24,00,000*',
+                'nri_fee'           => '₹43,00,000*',
+                'total_seats'       => 150,
+                'hospital_beds'     => 800,
+                'website_link'      => 'https://www.santosh.ac.in/',
+                'dean_name'         => 'Dr Alka Agarwal',
+                'dean_email'        => 'dean.smc@santosh.ac.in',
+                'dean_contact'      => '120-2741777, 9818202567',
+                'principal_email'   => 'santosh@satoshuniversity.com',
+                'principal_contact' => '0120-4933350, 7838554404',
+                'nodal_name'        => 'Dr V P Gupta',
+                'nodal_email'       => 'registrar@santosh.ac.in',
+                'nodal_contact'     => '7838888790',
+                'cutoff_year'       => '2025',
+                'is_active'         => 1,
+            ]);
+
+            $santoshCutoffs = [
+                ['quota' => 'NRI', 'category' => 'NRI PRIORITY I', 'year' => 2025, 'rank' => 1013739],
+                ['quota' => 'NRI', 'category' => 'NRI PRIORITY II', 'year' => 2025, 'rank' => 1101947],
+                ['quota' => 'NRI', 'category' => 'OPEN', 'year' => 2024, 'rank' => 650209],
+                ['quota' => 'Deemed', 'category' => 'OPEN', 'year' => 2025, 'rank' => 632652],
+                ['quota' => 'Deemed', 'category' => 'OPEN', 'year' => 2024, 'rank' => 469160],
+            ];
+            foreach ($santoshCutoffs as $cut) {
+                Cutoff::updateOrCreate(
+                    [
+                        'college_id' => $santosh->college_id,
+                        'course_id'  => $courseId,
+                        'year'       => $cut['year'],
+                        'round'      => 'Final Round',
+                        'quota'      => $cut['quota'],
+                        'category'   => $cut['category'],
+                    ],
+                    ['closing_rank' => $cut['rank']]
+                );
+            }
+            SeatMatrix::updateOrCreate(
+                ['college_id' => $santosh->college_id, 'course_id' => $courseId, 'category' => 'UR', 'quota' => 'AIQ'],
+                ['total_seats' => 150]
+            );
+            $this->line("  ✓ Confirmed Santhosh Medical College [ID {$santosh->college_id}] active with cutoffs, contacts, 150 seats.");
+        }
+
+        // J&K Srinagar
+        $gmcSgr = College::where('college_name', 'LIKE', '%Government Medical College, Srinagar%')->first();
+        if ($gmcSgr) {
+            $gmcSgr->update(['is_active' => 1, 'state_id' => 34, 'college_type' => 0]);
+        }
+
+        // Clean city/place for canonical Kerala Govt Colleges
+        $gmcErn = College::find(121);
+        if ($gmcErn) {
+            $gmcErn->update([
+                'city'  => 'Ernakulam',
+                'place' => 'HMT Colony, Kalamassery, Kochi',
+            ]);
+        }
+        $gmcTvm = College::find(131);
+        if ($gmcTvm) {
+            $gmcTvm->update([
+                'city'  => 'Thiruvananthapuram',
+                'place' => 'Medical College P.O., Thiruvananthapuram',
+            ]);
+        }
+        $gmcKtm = College::find(122);
+        if ($gmcKtm) {
+            $gmcKtm->update([
+                'city'  => 'Kottayam',
+                'place' => 'Arpookara, Kottayam',
+            ]);
+        }
+    }
+
     private function findCollege(string $rawName, int $stateId): ?College
     {
-        // 1. Exact name match
+        $normRaw = $this->normalizeName($rawName);
+
+        // 0. Hardcoded direct maps for consolidated colleges
+        $directMaps = [
+            'government medical college kottayam' => 122,
+            'government medical collge kottayum' => 122,
+            'medical college thiruvananthpuram' => 131,
+            'medical college thiruvanthpuram' => 131,
+            'government medical college thiruvananthapuram' => 131,
+            'government medical college ernakulam' => 121,
+            'government medical college kochi' => 121,
+            'government medical college parippalli kollam' => 125,
+            'government medical collge parippally,kollam' => 125,
+            'government medical college pathanamthitta' => 128,
+            'government medical collge konni,pathanamthitta' => 128,
+            'government medical college kasargod' => 129,
+            'government medical collge kasaragod' => 129,
+            'government medical college waynad' => 130,
+            'government medical collge wayanad' => 130,
+            'government medical college kannur' => 127,
+            'government medical collge kannur' => 127,
+            'government medical college manjeri' => 124,
+            'government medical collge manjer,malappuram' => 124,
+            'government medical college kozhikode' => 123,
+            'government medical collge kozhikode' => 123,
+            'government medical college idukki' => 103,
+            'government medical collge idukki' => 103,
+            'government medical college palakkad' => 107,
+            'government medical collge palakkad' => 107,
+            'government medical college thrissur' => 106,
+            'government medical collge thrissur' => 106,
+            'td medical college alapuzha' => 132,
+            'govt.t d medical collge alappuzha' => 132,
+            'santhosh medical college, ghaziabad (deemed)' => 435,
+            'jagannath gupta institute of medical sciences & hospital, north kolkata' => 810,
+        ];
+        if (isset($directMaps[$normRaw])) {
+            $found = $this->allCollegesCache->firstWhere('college_id', $directMaps[$normRaw]);
+            if ($found) return $found;
+        }
+
+        // Distinct check for Jagannath Gupta Kolkata (prevent matching North Kolkata)
+        if (str_contains($normRaw, 'jagannath') && str_contains($normRaw, 'kolkata')) {
+            if (!str_contains($normRaw, 'north')) {
+                // Must not match North Kolkata!
+                return $this->allCollegesCache->where('state_id', $stateId)->first(function($c) {
+                    $n = $this->normalizeName($c->college_name);
+                    return str_contains($n, 'jagannath') && str_contains($n, 'kolkata') && !str_contains($n, 'north');
+                });
+            }
+        }
+
+        // 1. Exact name match (prefer active)
+        $found = $this->allCollegesCache->where('is_active', 1)->firstWhere('college_name', $rawName);
+        if ($found) return $found;
         $found = $this->allCollegesCache->firstWhere('college_name', $rawName);
         if ($found) return $found;
 
-        // 2. Normalized in same state
-        $norm = $this->normalizeName($rawName);
-        $found = $this->allCollegesCache->where('state_id', $stateId)->first(fn($c) => $this->normalizeName($c->college_name) === $norm);
+        // 2. Normalized in same state (prefer active)
+        $found = $this->allCollegesCache->where('state_id', $stateId)->where('is_active', 1)->first(fn($c) => $this->normalizeName($c->college_name) === $normRaw);
+        if ($found) return $found;
+        $found = $this->allCollegesCache->where('state_id', $stateId)->first(fn($c) => $this->normalizeName($c->college_name) === $normRaw);
         if ($found) return $found;
 
-        // 3. Normalized anywhere
-        $found = $this->allCollegesCache->first(fn($c) => $this->normalizeName($c->college_name) === $norm);
+        // 3. Normalized anywhere (prefer active)
+        $found = $this->allCollegesCache->where('is_active', 1)->first(fn($c) => $this->normalizeName($c->college_name) === $normRaw);
         if ($found) return $found;
 
-        // 4. Token match in state
+        // 4. Token match in state (prefer active)
         $tokens = $this->extractDistinctiveTokens($rawName);
         if (!empty($tokens)) {
             $bestScore = 0;
             $best = null;
-            foreach ($this->allCollegesCache->where('state_id', $stateId) as $c) {
+            foreach ($this->allCollegesCache->where('state_id', $stateId)->where('is_active', 1) as $c) {
+                // Directional protection (e.g. North vs non-North)
+                $cNorm = $this->normalizeName($c->college_name);
+                if (str_contains($normRaw, 'north') !== str_contains($cNorm, 'north')) continue;
+                if (str_contains($normRaw, 'south') !== str_contains($cNorm, 'south')) continue;
+                if (str_contains($normRaw, 'dental') !== str_contains($cNorm, 'dental')) continue;
+
                 $cTokens = $this->extractDistinctiveTokens($c->college_name);
                 $common = array_intersect($tokens, $cTokens);
                 if (count($common) > $bestScore) {
@@ -352,11 +735,16 @@ class UpdateClientMissingData extends Command
             if ($best && $bestScore >= count($tokens) * 0.5) return $best;
         }
 
-        // 5. Token match across all colleges (e.g. for misplaced state)
+        // 5. Token match across all colleges
         if (!empty($tokens)) {
             $bestScore = 0;
             $best = null;
-            foreach ($this->allCollegesCache as $c) {
+            foreach ($this->allCollegesCache->where('is_active', 1) as $c) {
+                $cNorm = $this->normalizeName($c->college_name);
+                if (str_contains($normRaw, 'north') !== str_contains($cNorm, 'north')) continue;
+                if (str_contains($normRaw, 'south') !== str_contains($cNorm, 'south')) continue;
+                if (str_contains($normRaw, 'dental') !== str_contains($cNorm, 'dental')) continue;
+
                 $cTokens = $this->extractDistinctiveTokens($c->college_name);
                 $common = array_intersect($tokens, $cTokens);
                 if (count($common) > $bestScore) {
@@ -376,14 +764,19 @@ class UpdateClientMissingData extends Command
             'type' => null, 'state' => null, 'city' => null, 'location' => null, 'course' => null,
             'fees_display' => null, 'management_fee' => null, 'nri_fee' => null,
             'total_seats' => null, 'bed_capacity' => null, 'college_website' => null,
-            'dean_email' => null, 'dean_contact' => null,
-            'principal_email' => null, 'principal_contact' => null,
-            'nodal_email' => null, 'nodal_contact' => null,
+            'dean_name' => null, 'dean_email' => null, 'dean_contact' => null,
+            'principal_name' => null, 'principal_email' => null, 'principal_contact' => null,
+            'nodal_name' => null, 'nodal_email' => null, 'nodal_contact' => null,
             'cutoffs' => []
         ];
 
         foreach ($headers as $colLetter => $rawH) {
             $h = strtoupper($this->cleanText($rawH));
+            // Strip excel formula wrappers like =UPPER("...") or =LOWER("...")
+            $h = preg_replace('/^=UPPER\(["\']?|["\']?\)$/i', '', $h);
+            $h = preg_replace('/^=LOWER\(["\']?|["\']?\)$/i', '', $h);
+            $h = trim($h, " '\"=");
+
             if (empty($h)) continue;
             if ($colLetter === 'B' || preg_match('/^TYPE$/', $h)) $map['type'] = $colLetter;
             elseif ($colLetter === 'C' || preg_match('/^STATE$/', $h)) $map['state'] = $colLetter;
@@ -396,10 +789,13 @@ class UpdateClientMissingData extends Command
             elseif (preg_match('/TOTAL(\s+|_)?SEATS/i', $h)) $map['total_seats'] = $colLetter;
             elseif (preg_match('/BED(\s+|_)?CAPACITY/i', $h) || preg_match('/HOSPITAL(\s+|_)?BEDS/i', $h)) $map['bed_capacity'] = $colLetter;
             elseif (preg_match('/(COLLEGE(\s+|_)?WEBSITE|WEBSITE)/i', $h)) $map['college_website'] = $colLetter;
+            elseif (preg_match('/DEAN(\s+|_)?NAME/i', $h)) $map['dean_name'] = $colLetter;
             elseif (preg_match('/DEAN(\s+|_)?EMAIL/i', $h)) $map['dean_email'] = $colLetter;
             elseif (preg_match('/DEAN(\s+|_)?(CONTACT|NUMBER|PHONE)/i', $h)) $map['dean_contact'] = $colLetter;
+            elseif (preg_match('/(PRINCIPAL|PRINCIPLE)(\s+|_)?NAME/i', $h)) $map['principal_name'] = $colLetter;
             elseif (preg_match('/(PRINCIPAL|PRINCIPLE)(\s+|_)?EMAIL/i', $h)) $map['principal_email'] = $colLetter;
             elseif (preg_match('/(PRINCIPAL|PRINCIPLE)(\s+|_)?(CONTACT|NUMBER|PHONE)/i', $h)) $map['principal_contact'] = $colLetter;
+            elseif (preg_match('/NODAL(\s+|_)?(OFFICER(\s+|_)?|)NAME/i', $h)) $map['nodal_name'] = $colLetter;
             elseif (preg_match('/NODAL(\s+|_)?(OFFICER(\s+|_)?|)EMAIL/i', $h)) $map['nodal_email'] = $colLetter;
             elseif (preg_match('/NODAL(\s+|_)?(OFFICER(\s+|_)?|)(CONTACT|NUMBER|PHONE)/i', $h)) $map['nodal_contact'] = $colLetter;
             elseif (preg_match('/\b(2024|2025)\b/', $h)) {
@@ -448,25 +844,36 @@ class UpdateClientMissingData extends Command
     {
         $t = strtolower(trim($typeVal));
         if (str_contains($t, 'cent')) return 3;
-        if (str_contains($t, 'deem') || str_contains($sheetName, 'deemed')) return 2;
-        if (str_contains($t, 'priv') || str_contains($sheetName, '_pvt')) return 1;
-        if (str_contains($t, 'gov') || str_contains($sheetName, '_govt')) return 0;
-        return 1;
+        if (str_contains($t, 'deem')) return 2;
+        if (str_contains($t, 'pvt') || str_contains($t, 'priv')) return 1;
+        if (str_contains($t, 'govt')) return 0;
+
+        if (str_contains($sheetName, 'central')) return 3;
+        if (str_contains($sheetName, 'deemed')) return 2;
+        if (str_contains($sheetName, 'pvt')) return 1;
+        return 0; // default govt
     }
 
     private function normalizeName(string $name): string
     {
-        $str = $this->cleanText($name);
-        $str = preg_replace('/\([^)]*\)/', '', $str);
-        $str = preg_replace('/[^a-zA-Z0-9]/', ' ', strtolower($str));
-        $str = str_replace(['collge', 'collegle', 'govt', 'instt', 'inst', 'medicalcollege'], ['college', 'college', 'government', 'institute', 'institute', 'medical college'], $str);
-        return trim(preg_replace('/\s+/', ' ', $str));
+        $n = strtolower($name);
+        $n = preg_replace('/\b(govt\.|govt|government)\b/i', 'government', $n);
+        $n = preg_replace('/\b(collge|colleg|clg|college)\b/i', 'college', $n);
+        $n = preg_replace('/\b(instt|inst\.|institute)\b/i', 'institute', $n);
+        $n = preg_replace('/\b(hos\.|hosp\.|hospital)\b/i', 'hospital', $n);
+        $n = preg_replace('/\(.*?\)/', '', $n);
+        $n = preg_replace('/[^a-z0-9]/', ' ', $n);
+        return trim(preg_replace('/\s+/', ' ', $n));
     }
 
     private function extractDistinctiveTokens(string $name): array
     {
-        $stop = ['government', 'govt', 'medical', 'college', 'hospital', 'institute', 'inst', 'sciences', 'science', 'research', 'centre', 'center', 'and', 'of', 'society', 'trust', 'memorial', 'general', 'super', 'specialty', 'speciality', 'district', 'the', 'taluk', 'mandal', 'deemed', 'university', 'pvt', 'private'];
-        $cleaned = strtolower(preg_replace('/[^a-zA-Z0-9]/', ' ', $name));
+        $cleaned = $this->normalizeName($name);
+        $stop = [
+            'government', 'medical', 'college', 'hospital', 'institute', 'sciences', 'research',
+            'centre', 'center', 'and', 'the', 'of', 'for', 'in', 'dist', 'district', 'city',
+            'state', 'university', 'society', 'trust', 'memorial', 'pvt', 'ltd', 'road', 'campus'
+        ];
         $tokens = array_filter(explode(' ', $cleaned));
         $filtered = [];
         foreach ($tokens as $t) {

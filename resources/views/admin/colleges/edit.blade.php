@@ -195,29 +195,41 @@
                     <div class="col-12"><hr class="my-2"></div>
                     <div class="col-12 mb-2"><strong class="text-primary">Contact Information</strong></div>
 
-                    <div class="col-md-6 mb-3">
+                    <div class="col-md-4 mb-3">
+                        <label for="dean_name" class="form-label">Dean Name</label>
+                        <input type="text" name="dean_name" id="dean_name" class="form-control" value="{{ old('dean_name', $college->dean_name) }}">
+                    </div>
+                    <div class="col-md-4 mb-3">
                         <label for="dean_email" class="form-label">Dean Email</label>
                         <input type="email" name="dean_email" id="dean_email" class="form-control" value="{{ old('dean_email', $college->dean_email) }}">
                     </div>
-                    <div class="col-md-6 mb-3">
+                    <div class="col-md-4 mb-3">
                         <label for="dean_contact" class="form-label">Dean Contact No.</label>
                         <input type="text" name="dean_contact" id="dean_contact" class="form-control" value="{{ old('dean_contact', $college->dean_contact) }}">
                     </div>
 
-                    <div class="col-md-6 mb-3">
+                    <div class="col-md-4 mb-3">
+                        <label for="principal_name" class="form-label">Principal Name</label>
+                        <input type="text" name="principal_name" id="principal_name" class="form-control" value="{{ old('principal_name', $college->principal_name) }}">
+                    </div>
+                    <div class="col-md-4 mb-3">
                         <label for="principal_email" class="form-label">Principal Email</label>
                         <input type="email" name="principal_email" id="principal_email" class="form-control" value="{{ old('principal_email', $college->principal_email) }}">
                     </div>
-                    <div class="col-md-6 mb-3">
+                    <div class="col-md-4 mb-3">
                         <label for="principal_contact" class="form-label">Principal Contact No.</label>
                         <input type="text" name="principal_contact" id="principal_contact" class="form-control" value="{{ old('principal_contact', $college->principal_contact) }}">
                     </div>
 
-                    <div class="col-md-6 mb-3">
+                    <div class="col-md-4 mb-3">
+                        <label for="nodal_name" class="form-label">Nodal Officer Name</label>
+                        <input type="text" name="nodal_name" id="nodal_name" class="form-control" value="{{ old('nodal_name', $college->nodal_name) }}">
+                    </div>
+                    <div class="col-md-4 mb-3">
                         <label for="nodal_email" class="form-label">Nodal Officer Email</label>
                         <input type="email" name="nodal_email" id="nodal_email" class="form-control" value="{{ old('nodal_email', $college->nodal_email) }}">
                     </div>
-                    <div class="col-md-6 mb-3">
+                    <div class="col-md-4 mb-3">
                         <label for="nodal_contact" class="form-label">Nodal Officer Contact No.</label>
                         <input type="text" name="nodal_contact" id="nodal_contact" class="form-control" value="{{ old('nodal_contact', $college->nodal_contact) }}">
                     </div>
