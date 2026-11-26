@@ -67,21 +67,46 @@ class UpdateClientMissingData extends Command
         ];
 
         $mapping = [
-            'kerala' => 'Kerala', 'tamil_nadu' => 'Tamil Nadu', 'karnataka' => 'Karnataka',
-            'andra_pradesh' => 'Andhra Pradesh', 'telangana' => 'Telangana', 'uttarakhand' => 'Uttarakhand',
-            'bihar' => 'Bihar', 'jharkhand' => 'Jharkhand', 'gujarath' => 'Gujarat', 'meghalaya' => 'Meghalaya',
-            'arunachal_pradesh' => 'Arunachal Pradesh', 'chandigrah' => 'Chandigarh', 'delhi' => 'Delhi',
-            'tripura' => 'Tripura', 'rajasthan' => 'Rajasthan', 'haryana' => 'Haryana',
-            'chhattisgarh' => 'Chhattisgarh', 'chattisgrah' => 'Chhattisgarh',
-            'himachal_pradesh' => 'Himachal', 'odissa' => 'Odisha', 'madhya_pradesh' => 'Madhya Pradesh',
-            'maharastra' => 'Maharashtra', 'sikkim' => 'Sikkim', 'goa' => 'Goa', 'manipur' => 'Manipur',
-            'uttarpradesh' => 'Uttar Pradesh', 'jammu_kashmir' => 'Jammu & Kashmir', 'punjab' => 'Punjab',
-            'mizoram' => 'Mizoram', 'west_bengal' => 'West Bengal', 'assam' => 'Assam', 'puducherry' => 'Pondicherry',
-            'nagaland' => 'Nagaland', 'andaman_nicobar' => 'Andaman & Nicobar', 'dadra_nagar_haveli' => 'Dadra & Nagar Haveli',
+            'kerala' => 'Kerala',
+            'tamil_nadu' => 'Tamil Nadu',
+            'karnataka' => 'Karnataka',
+            'andra_pradesh' => 'Andhra Pradesh',
+            'telangana' => 'Telangana',
+            'uttarakhand' => 'Uttarakhand',
+            'bihar' => 'Bihar',
+            'jharkhand' => 'Jharkhand',
+            'gujarath' => 'Gujarat',
+            'meghalaya' => 'Meghalaya',
+            'arunachal_pradesh' => 'Arunachal Pradesh',
+            'chandigrah' => 'Chandigarh',
+            'delhi' => 'Delhi',
+            'tripura' => 'Tripura',
+            'rajasthan' => 'Rajasthan',
+            'haryana' => 'Haryana',
+            'chhattisgarh' => 'Chhattisgarh',
+            'chattisgrah' => 'Chhattisgarh',
+            'himachal_pradesh' => 'Himachal',
+            'odissa' => 'Odisha',
+            'madhya_pradesh' => 'Madhya Pradesh',
+            'maharastra' => 'Maharashtra',
+            'sikkim' => 'Sikkim',
+            'goa' => 'Goa',
+            'manipur' => 'Manipur',
+            'uttarpradesh' => 'Uttar Pradesh',
+            'jammu_kashmir' => 'Jammu & Kashmir',
+            'punjab' => 'Punjab',
+            'mizoram' => 'Mizoram',
+            'west_bengal' => 'West Bengal',
+            'assam' => 'Assam',
+            'puducherry' => 'Pondicherry',
+            'nagaland' => 'Nagaland',
+            'andaman_nicobar' => 'Andaman & Nicobar',
+            'dadra_nagar_haveli' => 'Dadra & Nagar Haveli',
         ];
 
         foreach ($sheetsData as $sheetName => $rows) {
-            if (count($rows) < 2) continue;
+            if (count($rows) < 2)
+                continue;
 
             $stateName = 'Kerala';
             $stateId = 1;
@@ -89,7 +114,8 @@ class UpdateClientMissingData extends Command
                 if (str_starts_with($sheetName, $k)) {
                     $stateName = $v;
                     $st = $this->stateCache->get(strtolower($v));
-                    if ($st) $stateId = $st->id;
+                    if ($st)
+                        $stateId = $st->id;
                     break;
                 }
             }
@@ -102,7 +128,8 @@ class UpdateClientMissingData extends Command
 
             foreach (array_slice($rows, 1) as $row) {
                 $rawName = $this->cleanText($row['A'] ?? '');
-                if (!$rawName) continue;
+                if (!$rawName)
+                    continue;
 
                 $typeVal = $this->cleanText($row[$colMap['type'] ?? ''] ?? '');
                 $targetType = $this->mapCollegeType($sheetName, $typeVal);
@@ -117,8 +144,8 @@ class UpdateClientMissingData extends Command
                 $fees = $this->cleanText($row[$colMap['fees_display'] ?? ''] ?? '');
                 $mgmtFee = $this->cleanText($row[$colMap['management_fee'] ?? ''] ?? '');
                 $nriFee = $this->cleanText($row[$colMap['nri_fee'] ?? ''] ?? '');
-                $seats = (int)preg_replace('/[^0-9]/', '', (string)($row[$colMap['total_seats'] ?? ''] ?? ''));
-                $beds = (int)preg_replace('/[^0-9]/', '', (string)($row[$colMap['bed_capacity'] ?? ''] ?? ''));
+                $seats = (int) preg_replace('/[^0-9]/', '', (string) ($row[$colMap['total_seats'] ?? ''] ?? ''));
+                $beds = (int) preg_replace('/[^0-9]/', '', (string) ($row[$colMap['bed_capacity'] ?? ''] ?? ''));
                 $website = $this->cleanText($row[$colMap['college_website'] ?? ''] ?? '');
                 $deanName = $this->cleanText($row[$colMap['dean_name'] ?? ''] ?? '');
                 $deanEmail = $this->extractEmail($row[$colMap['dean_email'] ?? ''] ?? '');
@@ -131,55 +158,86 @@ class UpdateClientMissingData extends Command
                 $nodalContact = $this->cleanContact($row[$colMap['nodal_contact'] ?? ''] ?? '');
 
                 // AIQ summary ranks
-                $genRank = null; $obcRank = null; $scRank = null; $stRank = null;
+                $genRank = null;
+                $obcRank = null;
+                $scRank = null;
+                $stRank = null;
                 foreach ($colMap['cutoffs'] as $colLetter => $meta) {
                     if ($meta['year'] === 2025 && $meta['quota'] === 'AIQ') {
-                        $val = (int)preg_replace('/[^0-9]/', '', (string)($row[$colLetter] ?? ''));
+                        $val = (int) preg_replace('/[^0-9]/', '', (string) ($row[$colLetter] ?? ''));
                         if ($val > 0) {
-                            if ($meta['category'] === 'UR' && !$genRank) $genRank = $val;
-                            if ($meta['category'] === 'OBC' && !$obcRank) $obcRank = $val;
-                            if ($meta['category'] === 'SC' && !$scRank) $scRank = $val;
-                            if ($meta['category'] === 'ST' && !$stRank) $stRank = $val;
+                            if ($meta['category'] === 'UR' && !$genRank)
+                                $genRank = $val;
+                            if ($meta['category'] === 'OBC' && !$obcRank)
+                                $obcRank = $val;
+                            if ($meta['category'] === 'SC' && !$scRank)
+                                $scRank = $val;
+                            if ($meta['category'] === 'ST' && !$stRank)
+                                $stRank = $val;
                         }
                     }
                 }
 
                 $updateData = [
-                    'state_id'     => $stateId,
+                    'state_id' => $stateId,
                     'college_type' => $targetType,
-                    'courses'      => 'MBBS',
-                    'cutoff_year'  => '2025',
-                    'is_active'    => 1, // ALWAYS ACTIVE
+                    'courses' => 'MBBS',
+                    'cutoff_year' => '2025',
+                    'is_active' => 1, // ALWAYS ACTIVE
                 ];
-                if ($city) $updateData['city'] = $city;
-                if ($place) $updateData['place'] = $place;
-                if ($stateVal) $updateData['state'] = $stateVal;
-                if ($fees) $updateData['college_fees'] = $fees;
-                if ($mgmtFee) $updateData['management_fee'] = $mgmtFee;
-                if ($nriFee) $updateData['nri_fee'] = $nriFee;
-                if ($seats > 0) $updateData['total_seats'] = $seats;
-                if ($beds > 0) $updateData['hospital_beds'] = $beds;
-                if ($website) $updateData['website_link'] = $website;
-                if ($deanName) $updateData['dean_name'] = $deanName;
-                if ($deanEmail) $updateData['dean_email'] = $deanEmail;
-                if ($deanContact) $updateData['dean_contact'] = $deanContact;
-                if ($principalName) $updateData['principal_name'] = $principalName;
-                if ($principalEmail) $updateData['principal_email'] = $principalEmail;
-                if ($principalContact) $updateData['principal_contact'] = $principalContact;
-                if ($nodalName) $updateData['nodal_name'] = $nodalName;
-                if ($nodalEmail) $updateData['nodal_email'] = $nodalEmail;
-                if ($nodalContact) $updateData['nodal_contact'] = $nodalContact;
-                if ($genRank) $updateData['general_rank'] = $genRank;
-                if ($obcRank) $updateData['obc_rank'] = $obcRank;
-                if ($scRank) $updateData['sc_rank'] = $scRank;
-                if ($stRank) $updateData['st_rank'] = $stRank;
+                if ($city)
+                    $updateData['city'] = $city;
+                if ($place)
+                    $updateData['place'] = $place;
+                if ($stateVal)
+                    $updateData['state'] = $stateVal;
+                if ($fees)
+                    $updateData['college_fees'] = $fees;
+                if ($mgmtFee)
+                    $updateData['management_fee'] = $mgmtFee;
+                if ($nriFee)
+                    $updateData['nri_fee'] = $nriFee;
+                if ($seats > 0)
+                    $updateData['total_seats'] = $seats;
+                if ($beds > 0)
+                    $updateData['hospital_beds'] = $beds;
+                if ($website)
+                    $updateData['website_link'] = $website;
+                if ($deanName)
+                    $updateData['dean_name'] = $deanName;
+                if ($deanEmail)
+                    $updateData['dean_email'] = $deanEmail;
+                if ($deanContact)
+                    $updateData['dean_contact'] = $deanContact;
+                if ($principalName)
+                    $updateData['principal_name'] = $principalName;
+                if ($principalEmail)
+                    $updateData['principal_email'] = $principalEmail;
+                if ($principalContact)
+                    $updateData['principal_contact'] = $principalContact;
+                if ($nodalName)
+                    $updateData['nodal_name'] = $nodalName;
+                if ($nodalEmail)
+                    $updateData['nodal_email'] = $nodalEmail;
+                if ($nodalContact)
+                    $updateData['nodal_contact'] = $nodalContact;
+                if ($genRank)
+                    $updateData['general_rank'] = $genRank;
+                if ($obcRank)
+                    $updateData['obc_rank'] = $obcRank;
+                if ($scRank)
+                    $updateData['sc_rank'] = $scRank;
+                if ($stRank)
+                    $updateData['st_rank'] = $stRank;
 
                 if ($college) {
                     $stats['matched']++;
-                    if ($college->is_active == 0) $stats['reactivated']++;
-                    if ($college->state_id != $stateId) $stats['state_fixed']++;
+                    if ($college->is_active == 0)
+                        $stats['reactivated']++;
+                    if ($college->state_id != $stateId)
+                        $stats['state_fixed']++;
 
-                    College::withoutEvents(function() use ($college, $updateData) {
+                    College::withoutEvents(function () use ($college, $updateData) {
                         $college->update($updateData);
                     });
                     $this->line("  ✓ Matched & Activated: [ID {$college->college_id}] {$college->college_name}");
@@ -193,7 +251,7 @@ class UpdateClientMissingData extends Command
                     while (College::where('slug', $updateData['slug'])->exists()) {
                         $updateData['slug'] = $baseSlug . '-' . $slugCounter++;
                     }
-                    $college = College::withoutEvents(function() use ($updateData) {
+                    $college = College::withoutEvents(function () use ($updateData) {
                         return College::create($updateData);
                     });
                     $this->allCollegesCache->push($college);
@@ -203,8 +261,8 @@ class UpdateClientMissingData extends Command
                 // Process Cutoffs
                 $catCutoffs = [];
                 foreach ($colMap['cutoffs'] as $colLetter => $meta) {
-                    $val = trim((string)($row[$colLetter] ?? ''));
-                    $rank = (int)preg_replace('/[^0-9]/', '', $val);
+                    $val = trim((string) ($row[$colLetter] ?? ''));
+                    $rank = (int) preg_replace('/[^0-9]/', '', $val);
                     if ($rank > 0 && $rank < 2500000) {
                         if ($meta['year'] === 2025) {
                             $catCutoffs[$meta['category']] = $rank;
@@ -212,11 +270,11 @@ class UpdateClientMissingData extends Command
                         $cutoffRec = Cutoff::updateOrCreate(
                             [
                                 'college_id' => $college->college_id,
-                                'course_id'  => $courseId,
-                                'year'       => $meta['year'],
-                                'round'      => 'Final Round',
-                                'quota'      => $meta['quota'],
-                                'category'   => $meta['category'],
+                                'course_id' => $courseId,
+                                'year' => $meta['year'],
+                                'round' => 'Final Round',
+                                'quota' => $meta['quota'],
+                                'category' => $meta['category'],
                             ],
                             [
                                 'closing_rank' => $rank,
@@ -231,7 +289,7 @@ class UpdateClientMissingData extends Command
                 }
 
                 if (!empty($catCutoffs)) {
-                    College::withoutEvents(function() use ($college, $catCutoffs) {
+                    College::withoutEvents(function () use ($college, $catCutoffs) {
                         $cur = $college->category_cutoffs ?: [];
                         $college->update(['category_cutoffs' => array_merge($cur, $catCutoffs)]);
                     });
@@ -241,9 +299,9 @@ class UpdateClientMissingData extends Command
                     SeatMatrix::updateOrCreate(
                         [
                             'college_id' => $college->college_id,
-                            'course_id'  => $courseId,
-                            'category'   => 'UR',
-                            'quota'      => 'AIQ',
+                            'course_id' => $courseId,
+                            'category' => 'UR',
+                            'quota' => 'AIQ',
                         ],
                         [
                             'total_seats' => $seats,
@@ -264,11 +322,11 @@ class UpdateClientMissingData extends Command
             ['Metric', 'Count'],
             [
                 ['Colleges Matched & Updated', $stats['matched']],
-                ['New Colleges Created',       $stats['created']],
-                ['Colleges Re-activated',      $stats['reactivated']],
-                ['State Assignments Corrected',$stats['state_fixed']],
-                ['Cutoff Records Created',     $stats['cutoffs_created']],
-                ['Cutoff Records Updated',     $stats['cutoffs_updated']],
+                ['New Colleges Created', $stats['created']],
+                ['Colleges Re-activated', $stats['reactivated']],
+                ['State Assignments Corrected', $stats['state_fixed']],
+                ['Cutoff Records Created', $stats['cutoffs_created']],
+                ['Cutoff Records Updated', $stats['cutoffs_updated']],
             ]
         );
 
@@ -281,11 +339,12 @@ class UpdateClientMissingData extends Command
     protected function consolidateDuplicates(): void
     {
         // Helper merge closure
-        $mergePair = function(int $keepId, int $removeId, string $correctName, string $correctSlug, array $extra = []) {
+        $mergePair = function (int $keepId, int $removeId, string $correctName, string $correctSlug, array $extra = []) {
             $target = College::find($keepId);
             $old = College::find($removeId);
 
-            if (!$target) return;
+            if (!$target)
+                return;
 
             if ($old) {
                 // 1. Rescue image / banner if target lacks one
@@ -316,8 +375,8 @@ class UpdateClientMissingData extends Command
             // 4. Update target college
             $target->fill(array_merge([
                 'college_name' => $correctName,
-                'slug'         => $correctSlug,
-                'is_active'    => 1,
+                'slug' => $correctSlug,
+                'is_active' => 1,
             ], $extra));
             $target->save();
 
@@ -326,12 +385,14 @@ class UpdateClientMissingData extends Command
 
         // 1. Kottayam: ID 122 (has 89 cutoffs) <- ID 15 (has image)
         $mergePair(122, 15, 'Government Medical College, Kottayam', 'government-medical-college-kottayam', [
-            'city' => 'Kottayam', 'place' => 'Arpookara, Kottayam'
+            'city' => 'Kottayam',
+            'place' => 'Arpookara, Kottayam'
         ]);
 
         // 2. Ernakulam / Kochi: ID 121 (has 81 cutoffs) <- ID 13 (has image)
         $mergePair(121, 13, 'Government Medical College, Ernakulam', 'government-medical-college-ernakulam', [
-            'city' => 'Ernakulam', 'place' => 'HMT Colony, Kalamassery, Kochi'
+            'city' => 'Ernakulam',
+            'place' => 'HMT Colony, Kalamassery, Kochi'
         ]);
 
         // 3. Thiruvananthapuram: ID 131 (has 51 cutoffs) <- ID 7, 12, 115 (have images)
@@ -356,10 +417,10 @@ class UpdateClientMissingData extends Command
             }
             $tvmTarget->fill([
                 'college_name' => 'Government Medical College, Thiruvananthapuram',
-                'slug'         => 'government-medical-college-thiruvananthapuram',
-                'city'         => 'Thiruvananthapuram',
-                'place'        => 'Medical College P.O., Thiruvananthapuram',
-                'is_active'    => 1,
+                'slug' => 'government-medical-college-thiruvananthapuram',
+                'city' => 'Thiruvananthapuram',
+                'place' => 'Medical College P.O., Thiruvananthapuram',
+                'is_active' => 1,
             ]);
             $tvmTarget->save();
             $this->line("  ✓ Merged & Consolidated: [ID 131] Government Medical College, Thiruvananthapuram");
@@ -367,32 +428,38 @@ class UpdateClientMissingData extends Command
 
         // 4. Pathanamthitta: ID 128 <- ID 20
         $mergePair(128, 20, 'Government Medical College, Konni, Pathanamthitta', 'government-medical-college-konni-pathanamthitta', [
-            'city' => 'Pathanamthitta', 'place' => 'Konni, Pathanamthitta'
+            'city' => 'Pathanamthitta',
+            'place' => 'Konni, Pathanamthitta'
         ]);
 
         // 5. Alappuzha: ID 132 <- ID 23
         $mergePair(132, 23, 'Govt. T.D. Medical College, Alappuzha', 'govt-td-medical-college-alappuzha', [
-            'city' => 'Alappuzha', 'place' => 'Vandanam, Alappuzha'
+            'city' => 'Alappuzha',
+            'place' => 'Vandanam, Alappuzha'
         ]);
 
         // 6. Kollam: ID 125 <- ID 105
         $mergePair(125, 105, 'Government Medical College, Parippally, Kollam', 'government-medical-college-parippally-kollam', [
-            'city' => 'Kollam', 'place' => 'Parippally, Kollam'
+            'city' => 'Kollam',
+            'place' => 'Parippally, Kollam'
         ]);
 
         // 7. Wayanad: ID 130 <- ID 104
         $mergePair(130, 104, 'Government Medical College, Wayanad', 'government-medical-college-wayanad', [
-            'city' => 'Wayanad', 'place' => 'Mananthavady, Wayanad'
+            'city' => 'Wayanad',
+            'place' => 'Mananthavady, Wayanad'
         ]);
 
         // 8. Kasaragod: ID 129 <- ID 108
         $mergePair(129, 108, 'Government Medical College, Kasaragod', 'government-medical-college-kasaragod', [
-            'city' => 'Kasaragod', 'place' => 'Ukkinadka, Badiadka, Kasaragod'
+            'city' => 'Kasaragod',
+            'place' => 'Ukkinadka, Badiadka, Kasaragod'
         ]);
 
         // 9. Kozhikode: ID 123 <- ID 8, 14
         $mergePair(123, 8, 'Government Medical College, Kozhikode', 'government-medical-college-kozhikode', [
-            'city' => 'Kozhikode', 'place' => 'Medical College P.O., Kozhikode'
+            'city' => 'Kozhikode',
+            'place' => 'Medical College P.O., Kozhikode'
         ]);
         $c14 = College::find(14);
         if ($c14) {
@@ -403,12 +470,14 @@ class UpdateClientMissingData extends Command
 
         // 10. Manjeri: ID 124 <- ID 21
         $mergePair(124, 21, 'Government Medical College, Manjeri, Malappuram', 'government-medical-college-manjeri-malappuram', [
-            'city' => 'Malappuram', 'place' => 'Manjeri, Malappuram'
+            'city' => 'Malappuram',
+            'place' => 'Manjeri, Malappuram'
         ]);
 
         // 11. Kannur: ID 127 <- ID 9
         $mergePair(127, 9, 'Government Medical College, Kannur', 'government-medical-college-kannur', [
-            'city' => 'Kannur', 'place' => 'Pariyaram, Kannur'
+            'city' => 'Kannur',
+            'place' => 'Pariyaram, Kannur'
         ]);
 
         // 12. Palakkad, Idukki, Thrissur clean
@@ -416,30 +485,30 @@ class UpdateClientMissingData extends Command
         if ($c107) {
             $c107->update([
                 'college_name' => 'Government Medical College, Palakkad',
-                'slug'         => 'government-medical-college-palakkad',
-                'city'         => 'Palakkad',
-                'place'        => 'Kanjikode, Palakkad',
-                'is_active'    => 1,
+                'slug' => 'government-medical-college-palakkad',
+                'city' => 'Palakkad',
+                'place' => 'Kanjikode, Palakkad',
+                'is_active' => 1,
             ]);
         }
         $c103 = College::find(103);
         if ($c103) {
             $c103->update([
                 'college_name' => 'Government Medical College, Idukki',
-                'slug'         => 'government-medical-college-idukki',
-                'city'         => 'Idukki',
-                'place'        => 'Painavu, Idukki',
-                'is_active'    => 1,
+                'slug' => 'government-medical-college-idukki',
+                'city' => 'Idukki',
+                'place' => 'Painavu, Idukki',
+                'is_active' => 1,
             ]);
         }
         $c106 = College::find(106);
         if ($c106) {
             $c106->update([
                 'college_name' => 'Government Medical College, Thrissur',
-                'slug'         => 'government-medical-college-thrissur',
-                'city'         => 'Thrissur',
-                'place'        => 'Medical College P.O., Thrissur',
-                'is_active'    => 1,
+                'slug' => 'government-medical-college-thrissur',
+                'city' => 'Thrissur',
+                'place' => 'Medical College P.O., Thrissur',
+                'is_active' => 1,
             ]);
         }
 
@@ -470,49 +539,49 @@ class UpdateClientMissingData extends Command
 
         if (!$jimsh) {
             $jimsh = College::create([
-                'college_name'      => 'Jagannath Gupta Institute of Medical Sciences & Hospital, Kolkata',
-                'slug'              => 'jagannath-gupta-institute-of-medical-sciences-hospital-kolkata',
-                'state_id'          => 43, // West Bengal
-                'college_type'      => 1,  // Private
-                'city'              => 'Budge Budge',
-                'place'             => 'Kolkata, West Bengal',
-                'courses'           => 'MBBS',
-                'college_fees'      => '₹5,48,000*',
-                'management_fee'    => '₹21,88,000*',
-                'nri_fee'           => '₹26,66,666*',
-                'total_seats'       => 200,
-                'hospital_beds'     => 950,
-                'website_link'      => 'http://www.jimsh.org/',
-                'dean_name'         => 'Dr. Dipankar Bhattacharya',
-                'dean_email'        => 'principal@jimsh.org',
-                'dean_contact'      => '03324820676, 03324823500, 9432287171',
-                'principal_name'    => 'Prof Dr. Dipankar Bhattacharyya',
-                'principal_email'   => 'principal@jimsh.org',
+                'college_name' => 'Jagannath Gupta Institute of Medical Sciences & Hospital, Kolkata',
+                'slug' => 'jagannath-gupta-institute-of-medical-sciences-hospital-kolkata',
+                'state_id' => 43, // West Bengal
+                'college_type' => 1,  // Private
+                'city' => 'Budge Budge',
+                'place' => 'Kolkata, West Bengal',
+                'courses' => 'MBBS',
+                'college_fees' => '₹5,48,000*',
+                'management_fee' => '₹21,88,000*',
+                'nri_fee' => '₹26,66,666*',
+                'total_seats' => 200,
+                'hospital_beds' => 950,
+                'website_link' => 'http://www.jimsh.org/',
+                'dean_name' => 'Dr. Dipankar Bhattacharya',
+                'dean_email' => 'principal@jimsh.org',
+                'dean_contact' => '03324820676, 03324823500, 9432287171',
+                'principal_name' => 'Prof Dr. Dipankar Bhattacharyya',
+                'principal_email' => 'principal@jimsh.org',
                 'principal_contact' => '9432287171, 03324823500, 03324820676',
-                'cutoff_year'       => '2025',
-                'is_active'         => 1,
+                'cutoff_year' => '2025',
+                'is_active' => 1,
             ]);
         } else {
             $jimsh->update([
-                'college_name'      => 'Jagannath Gupta Institute of Medical Sciences & Hospital, Kolkata',
-                'slug'              => 'jagannath-gupta-institute-of-medical-sciences-hospital-kolkata',
-                'state_id'          => 43,
-                'college_type'      => 1,
-                'city'              => 'Budge Budge',
-                'place'             => 'Kolkata, West Bengal',
-                'college_fees'      => '₹5,48,000*',
-                'management_fee'    => '₹21,88,000*',
-                'nri_fee'           => '₹26,66,666*',
-                'total_seats'       => 200,
-                'hospital_beds'     => 950,
-                'website_link'      => 'http://www.jimsh.org/',
-                'dean_name'         => 'Dr. Dipankar Bhattacharya',
-                'dean_email'        => 'principal@jimsh.org',
-                'dean_contact'      => '03324820676, 03324823500, 9432287171',
-                'principal_name'    => 'Prof Dr. Dipankar Bhattacharyya',
-                'principal_email'   => 'principal@jimsh.org',
+                'college_name' => 'Jagannath Gupta Institute of Medical Sciences & Hospital, Kolkata',
+                'slug' => 'jagannath-gupta-institute-of-medical-sciences-hospital-kolkata',
+                'state_id' => 43,
+                'college_type' => 1,
+                'city' => 'Budge Budge',
+                'place' => 'Kolkata, West Bengal',
+                'college_fees' => '₹5,48,000*',
+                'management_fee' => '₹21,88,000*',
+                'nri_fee' => '₹26,66,666*',
+                'total_seats' => 200,
+                'hospital_beds' => 950,
+                'website_link' => 'http://www.jimsh.org/',
+                'dean_name' => 'Dr. Dipankar Bhattacharya',
+                'dean_email' => 'principal@jimsh.org',
+                'dean_contact' => '03324820676, 03324823500, 9432287171',
+                'principal_name' => 'Prof Dr. Dipankar Bhattacharyya',
+                'principal_email' => 'principal@jimsh.org',
                 'principal_contact' => '9432287171, 03324823500, 03324820676',
-                'is_active'         => 1,
+                'is_active' => 1,
             ]);
         }
 
@@ -540,11 +609,11 @@ class UpdateClientMissingData extends Command
             Cutoff::updateOrCreate(
                 [
                     'college_id' => $jimsh->college_id,
-                    'course_id'  => $courseId,
-                    'year'       => $cut['year'],
-                    'round'      => 'Final Round',
-                    'quota'      => $cut['quota'],
-                    'category'   => $cut['category'],
+                    'course_id' => $courseId,
+                    'year' => $cut['year'],
+                    'round' => 'Final Round',
+                    'quota' => $cut['quota'],
+                    'category' => $cut['category'],
                 ],
                 ['closing_rank' => $cut['rank']]
             );
@@ -563,27 +632,27 @@ class UpdateClientMissingData extends Command
 
         if ($santosh) {
             $santosh->update([
-                'college_name'      => 'Santhosh Medical College, Ghaziabad (DEEMED)',
-                'slug'              => 'santhosh-medical-college-ghaziabad-deemed',
-                'state_id'          => 20, // Uttar Pradesh
-                'college_type'      => 2,  // Deemed
-                'city'              => 'Ghaziabad',
-                'courses'           => 'MBBS',
-                'management_fee'    => '₹24,00,000*',
-                'nri_fee'           => '₹43,00,000*',
-                'total_seats'       => 150,
-                'hospital_beds'     => 800,
-                'website_link'      => 'https://www.santosh.ac.in/',
-                'dean_name'         => 'Dr Alka Agarwal',
-                'dean_email'        => 'dean.smc@santosh.ac.in',
-                'dean_contact'      => '120-2741777, 9818202567',
-                'principal_email'   => 'santosh@satoshuniversity.com',
+                'college_name' => 'Santhosh Medical College, Ghaziabad (DEEMED)',
+                'slug' => 'santhosh-medical-college-ghaziabad-deemed',
+                'state_id' => 20, // Uttar Pradesh
+                'college_type' => 2,  // Deemed
+                'city' => 'Ghaziabad',
+                'courses' => 'MBBS',
+                'management_fee' => '₹24,00,000*',
+                'nri_fee' => '₹43,00,000*',
+                'total_seats' => 150,
+                'hospital_beds' => 800,
+                'website_link' => 'https://www.santosh.ac.in/',
+                'dean_name' => 'Dr Alka Agarwal',
+                'dean_email' => 'dean.smc@santosh.ac.in',
+                'dean_contact' => '120-2741777, 9818202567',
+                'principal_email' => 'santosh@satoshuniversity.com',
                 'principal_contact' => '0120-4933350, 7838554404',
-                'nodal_name'        => 'Dr V P Gupta',
-                'nodal_email'       => 'registrar@santosh.ac.in',
-                'nodal_contact'     => '7838888790',
-                'cutoff_year'       => '2025',
-                'is_active'         => 1,
+                'nodal_name' => 'Dr V P Gupta',
+                'nodal_email' => 'registrar@santosh.ac.in',
+                'nodal_contact' => '7838888790',
+                'cutoff_year' => '2025',
+                'is_active' => 1,
             ]);
 
             $santoshCutoffs = [
@@ -597,11 +666,11 @@ class UpdateClientMissingData extends Command
                 Cutoff::updateOrCreate(
                     [
                         'college_id' => $santosh->college_id,
-                        'course_id'  => $courseId,
-                        'year'       => $cut['year'],
-                        'round'      => 'Final Round',
-                        'quota'      => $cut['quota'],
-                        'category'   => $cut['category'],
+                        'course_id' => $courseId,
+                        'year' => $cut['year'],
+                        'round' => 'Final Round',
+                        'quota' => $cut['quota'],
+                        'category' => $cut['category'],
                     ],
                     ['closing_rank' => $cut['rank']]
                 );
@@ -623,21 +692,21 @@ class UpdateClientMissingData extends Command
         $gmcErn = College::find(121);
         if ($gmcErn) {
             $gmcErn->update([
-                'city'  => 'Ernakulam',
+                'city' => 'Ernakulam',
                 'place' => 'HMT Colony, Kalamassery, Kochi',
             ]);
         }
         $gmcTvm = College::find(131);
         if ($gmcTvm) {
             $gmcTvm->update([
-                'city'  => 'Thiruvananthapuram',
+                'city' => 'Thiruvananthapuram',
                 'place' => 'Medical College P.O., Thiruvananthapuram',
             ]);
         }
         $gmcKtm = College::find(122);
         if ($gmcKtm) {
             $gmcKtm->update([
-                'city'  => 'Kottayam',
+                'city' => 'Kottayam',
                 'place' => 'Arpookara, Kottayam',
             ]);
         }
@@ -683,14 +752,15 @@ class UpdateClientMissingData extends Command
         ];
         if (isset($directMaps[$normRaw])) {
             $found = $this->allCollegesCache->firstWhere('college_id', $directMaps[$normRaw]);
-            if ($found) return $found;
+            if ($found)
+                return $found;
         }
 
         // Distinct check for Jagannath Gupta Kolkata (prevent matching North Kolkata)
         if (str_contains($normRaw, 'jagannath') && str_contains($normRaw, 'kolkata')) {
             if (!str_contains($normRaw, 'north')) {
                 // Must not match North Kolkata!
-                return $this->allCollegesCache->where('state_id', $stateId)->first(function($c) {
+                return $this->allCollegesCache->where('state_id', $stateId)->first(function ($c) {
                     $n = $this->normalizeName($c->college_name);
                     return str_contains($n, 'jagannath') && str_contains($n, 'kolkata') && !str_contains($n, 'north');
                 });
@@ -699,19 +769,24 @@ class UpdateClientMissingData extends Command
 
         // 1. Exact name match (prefer active)
         $found = $this->allCollegesCache->where('is_active', 1)->firstWhere('college_name', $rawName);
-        if ($found) return $found;
+        if ($found)
+            return $found;
         $found = $this->allCollegesCache->firstWhere('college_name', $rawName);
-        if ($found) return $found;
+        if ($found)
+            return $found;
 
         // 2. Normalized in same state (prefer active)
         $found = $this->allCollegesCache->where('state_id', $stateId)->where('is_active', 1)->first(fn($c) => $this->normalizeName($c->college_name) === $normRaw);
-        if ($found) return $found;
+        if ($found)
+            return $found;
         $found = $this->allCollegesCache->where('state_id', $stateId)->first(fn($c) => $this->normalizeName($c->college_name) === $normRaw);
-        if ($found) return $found;
+        if ($found)
+            return $found;
 
         // 3. Normalized anywhere (prefer active)
         $found = $this->allCollegesCache->where('is_active', 1)->first(fn($c) => $this->normalizeName($c->college_name) === $normRaw);
-        if ($found) return $found;
+        if ($found)
+            return $found;
 
         // 4. Token match in state (prefer active)
         $tokens = $this->extractDistinctiveTokens($rawName);
@@ -721,9 +796,12 @@ class UpdateClientMissingData extends Command
             foreach ($this->allCollegesCache->where('state_id', $stateId)->where('is_active', 1) as $c) {
                 // Directional protection (e.g. North vs non-North)
                 $cNorm = $this->normalizeName($c->college_name);
-                if (str_contains($normRaw, 'north') !== str_contains($cNorm, 'north')) continue;
-                if (str_contains($normRaw, 'south') !== str_contains($cNorm, 'south')) continue;
-                if (str_contains($normRaw, 'dental') !== str_contains($cNorm, 'dental')) continue;
+                if (str_contains($normRaw, 'north') !== str_contains($cNorm, 'north'))
+                    continue;
+                if (str_contains($normRaw, 'south') !== str_contains($cNorm, 'south'))
+                    continue;
+                if (str_contains($normRaw, 'dental') !== str_contains($cNorm, 'dental'))
+                    continue;
 
                 $cTokens = $this->extractDistinctiveTokens($c->college_name);
                 $common = array_intersect($tokens, $cTokens);
@@ -732,7 +810,8 @@ class UpdateClientMissingData extends Command
                     $best = $c;
                 }
             }
-            if ($best && $bestScore >= count($tokens) * 0.5) return $best;
+            if ($best && $bestScore >= count($tokens) * 0.5)
+                return $best;
         }
 
         // 5. Token match across all colleges
@@ -741,9 +820,12 @@ class UpdateClientMissingData extends Command
             $best = null;
             foreach ($this->allCollegesCache->where('is_active', 1) as $c) {
                 $cNorm = $this->normalizeName($c->college_name);
-                if (str_contains($normRaw, 'north') !== str_contains($cNorm, 'north')) continue;
-                if (str_contains($normRaw, 'south') !== str_contains($cNorm, 'south')) continue;
-                if (str_contains($normRaw, 'dental') !== str_contains($cNorm, 'dental')) continue;
+                if (str_contains($normRaw, 'north') !== str_contains($cNorm, 'north'))
+                    continue;
+                if (str_contains($normRaw, 'south') !== str_contains($cNorm, 'south'))
+                    continue;
+                if (str_contains($normRaw, 'dental') !== str_contains($cNorm, 'dental'))
+                    continue;
 
                 $cTokens = $this->extractDistinctiveTokens($c->college_name);
                 $common = array_intersect($tokens, $cTokens);
@@ -752,7 +834,8 @@ class UpdateClientMissingData extends Command
                     $best = $c;
                 }
             }
-            if ($best && $bestScore >= count($tokens) * 0.7) return $best;
+            if ($best && $bestScore >= count($tokens) * 0.7)
+                return $best;
         }
 
         return null;
@@ -761,12 +844,26 @@ class UpdateClientMissingData extends Command
     private function mapHeaders(array $headers): array
     {
         $map = [
-            'type' => null, 'state' => null, 'city' => null, 'location' => null, 'course' => null,
-            'fees_display' => null, 'management_fee' => null, 'nri_fee' => null,
-            'total_seats' => null, 'bed_capacity' => null, 'college_website' => null,
-            'dean_name' => null, 'dean_email' => null, 'dean_contact' => null,
-            'principal_name' => null, 'principal_email' => null, 'principal_contact' => null,
-            'nodal_name' => null, 'nodal_email' => null, 'nodal_contact' => null,
+            'type' => null,
+            'state' => null,
+            'city' => null,
+            'location' => null,
+            'course' => null,
+            'fees_display' => null,
+            'management_fee' => null,
+            'nri_fee' => null,
+            'total_seats' => null,
+            'bed_capacity' => null,
+            'college_website' => null,
+            'dean_name' => null,
+            'dean_email' => null,
+            'dean_contact' => null,
+            'principal_name' => null,
+            'principal_email' => null,
+            'principal_contact' => null,
+            'nodal_name' => null,
+            'nodal_email' => null,
+            'nodal_contact' => null,
             'cutoffs' => []
         ];
 
@@ -777,30 +874,52 @@ class UpdateClientMissingData extends Command
             $h = preg_replace('/^=LOWER\(["\']?|["\']?\)$/i', '', $h);
             $h = trim($h, " '\"=");
 
-            if (empty($h)) continue;
-            if ($colLetter === 'B' || preg_match('/^TYPE$/', $h)) $map['type'] = $colLetter;
-            elseif ($colLetter === 'C' || preg_match('/^STATE$/', $h)) $map['state'] = $colLetter;
-            elseif ($colLetter === 'D' || preg_match('/^CITY$/', $h)) $map['city'] = $colLetter;
-            elseif ($colLetter === 'E' || preg_match('/^(LOCATION|PLACE)$/', $h)) $map['location'] = $colLetter;
-            elseif ($colLetter === 'F' || preg_match('/^COURSE$/', $h)) $map['course'] = $colLetter;
-            elseif (preg_match('/FEES?(\s+|_)?DISPLAY/i', $h) || preg_match('/^FEE(\s+|_)?DISPLAY$/i', $h) || preg_match('/SEMI(\s+|_)?GOVT(\s+|_)?FEE/i', $h)) $map['fees_display'] = $colLetter;
-            elseif (preg_match('/MANAGEMENT(\s+|_)?FEE/i', $h) || preg_match('/MANAGEMENGT(\s+|_)?FEE/i', $h)) $map['management_fee'] = $colLetter;
-            elseif (preg_match('/NRI(\s+|_)?FEE/i', $h)) $map['nri_fee'] = $colLetter;
-            elseif (preg_match('/TOTAL(\s+|_)?SEATS/i', $h)) $map['total_seats'] = $colLetter;
-            elseif (preg_match('/BED(\s+|_)?CAPACITY/i', $h) || preg_match('/HOSPITAL(\s+|_)?BEDS/i', $h)) $map['bed_capacity'] = $colLetter;
-            elseif (preg_match('/(COLLEGE(\s+|_)?WEBSITE|WEBSITE)/i', $h)) $map['college_website'] = $colLetter;
-            elseif (preg_match('/DEAN(\s+|_)?NAME/i', $h)) $map['dean_name'] = $colLetter;
-            elseif (preg_match('/DEAN(\s+|_)?EMAIL/i', $h)) $map['dean_email'] = $colLetter;
-            elseif (preg_match('/DEAN(\s+|_)?(CONTACT|NUMBER|PHONE)/i', $h)) $map['dean_contact'] = $colLetter;
-            elseif (preg_match('/(PRINCIPAL|PRINCIPLE)(\s+|_)?NAME/i', $h)) $map['principal_name'] = $colLetter;
-            elseif (preg_match('/(PRINCIPAL|PRINCIPLE)(\s+|_)?EMAIL/i', $h)) $map['principal_email'] = $colLetter;
-            elseif (preg_match('/(PRINCIPAL|PRINCIPLE)(\s+|_)?(CONTACT|NUMBER|PHONE)/i', $h)) $map['principal_contact'] = $colLetter;
-            elseif (preg_match('/NODAL(\s+|_)?(OFFICER(\s+|_)?|)NAME/i', $h)) $map['nodal_name'] = $colLetter;
-            elseif (preg_match('/NODAL(\s+|_)?(OFFICER(\s+|_)?|)EMAIL/i', $h)) $map['nodal_email'] = $colLetter;
-            elseif (preg_match('/NODAL(\s+|_)?(OFFICER(\s+|_)?|)(CONTACT|NUMBER|PHONE)/i', $h)) $map['nodal_contact'] = $colLetter;
+            if (empty($h))
+                continue;
+            if ($colLetter === 'B' || preg_match('/^TYPE$/', $h))
+                $map['type'] = $colLetter;
+            elseif ($colLetter === 'C' || preg_match('/^STATE$/', $h))
+                $map['state'] = $colLetter;
+            elseif ($colLetter === 'D' || preg_match('/^CITY$/', $h))
+                $map['city'] = $colLetter;
+            elseif ($colLetter === 'E' || preg_match('/^(LOCATION|PLACE)$/', $h))
+                $map['location'] = $colLetter;
+            elseif ($colLetter === 'F' || preg_match('/^COURSE$/', $h))
+                $map['course'] = $colLetter;
+            elseif (preg_match('/FEES?(\s+|_)?DISPLAY/i', $h) || preg_match('/^FEE(\s+|_)?DISPLAY$/i', $h) || preg_match('/SEMI(\s+|_)?GOVT(\s+|_)?FEE/i', $h))
+                $map['fees_display'] = $colLetter;
+            elseif (preg_match('/MANAGEMENT(\s+|_)?FEE/i', $h) || preg_match('/MANAGEMENGT(\s+|_)?FEE/i', $h))
+                $map['management_fee'] = $colLetter;
+            elseif (preg_match('/NRI(\s+|_)?FEE/i', $h))
+                $map['nri_fee'] = $colLetter;
+            elseif (preg_match('/TOTAL(\s+|_)?SEATS/i', $h))
+                $map['total_seats'] = $colLetter;
+            elseif (preg_match('/BED(\s+|_)?CAPACITY/i', $h) || preg_match('/HOSPITAL(\s+|_)?BEDS/i', $h))
+                $map['bed_capacity'] = $colLetter;
+            elseif (preg_match('/(COLLEGE(\s+|_)?WEBSITE|WEBSITE)/i', $h))
+                $map['college_website'] = $colLetter;
+            elseif (preg_match('/DEAN(\s+|_)?NAME/i', $h))
+                $map['dean_name'] = $colLetter;
+            elseif (preg_match('/DEAN(\s+|_)?EMAIL/i', $h))
+                $map['dean_email'] = $colLetter;
+            elseif (preg_match('/DEAN(\s+|_)?(CONTACT|NUMBER|PHONE)/i', $h))
+                $map['dean_contact'] = $colLetter;
+            elseif (preg_match('/(PRINCIPAL|PRINCIPLE)(\s+|_)?NAME/i', $h))
+                $map['principal_name'] = $colLetter;
+            elseif (preg_match('/(PRINCIPAL|PRINCIPLE)(\s+|_)?EMAIL/i', $h))
+                $map['principal_email'] = $colLetter;
+            elseif (preg_match('/(PRINCIPAL|PRINCIPLE)(\s+|_)?(CONTACT|NUMBER|PHONE)/i', $h))
+                $map['principal_contact'] = $colLetter;
+            elseif (preg_match('/NODAL(\s+|_)?(OFFICER(\s+|_)?|)NAME/i', $h))
+                $map['nodal_name'] = $colLetter;
+            elseif (preg_match('/NODAL(\s+|_)?(OFFICER(\s+|_)?|)EMAIL/i', $h))
+                $map['nodal_email'] = $colLetter;
+            elseif (preg_match('/NODAL(\s+|_)?(OFFICER(\s+|_)?|)(CONTACT|NUMBER|PHONE)/i', $h))
+                $map['nodal_contact'] = $colLetter;
             elseif (preg_match('/\b(2024|2025)\b/', $h)) {
                 $m = $this->parseCutoffHeader($h);
-                if ($m) $map['cutoffs'][$colLetter] = $m;
+                if ($m)
+                    $map['cutoffs'][$colLetter] = $m;
             }
         }
         return $map;
@@ -809,7 +928,8 @@ class UpdateClientMissingData extends Command
     private function parseCutoffHeader(string $h): ?array
     {
         $year = 2025;
-        if (preg_match('/\b(2024|2025)\b/', $h, $ym)) $year = (int)$ym[1];
+        if (preg_match('/\b(2024|2025)\b/', $h, $ym))
+            $year = (int) $ym[1];
 
         $quota = 'AIQ';
         if (str_contains($h, 'MANAGEMENT') || str_contains($h, 'MGT') || str_contains($h, 'MQ') || str_contains($h, 'CAT B')) {
@@ -831,7 +951,8 @@ class UpdateClientMissingData extends Command
         $cat = preg_replace('/^(AIR|STATE|GOVT|QUOTA|LOCAL|SEATS|SEAT|PUNJAB|ASSAM|JHARKHAND|MEGHALAYA|TRIPURA|J&K|JIPMER|AIIMS|PONDICHERRY|HP|TN)\s+/i', '', $cat);
         $cat = preg_replace('/\b(RANK|QUOTA|SEATS|SEAT)\b/i', '', $cat);
         $cat = trim(preg_replace('/\s+/', ' ', $cat));
-        if (empty($cat)) $cat = 'UR';
+        if (empty($cat))
+            $cat = 'UR';
 
         if (in_array($cat, ['GENERAL', 'GEN', 'OPEN', 'UR', 'GENERAK'])) {
             $cat = 'UR';
@@ -843,14 +964,21 @@ class UpdateClientMissingData extends Command
     private function mapCollegeType(string $sheetName, string $typeVal): int
     {
         $t = strtolower(trim($typeVal));
-        if (str_contains($t, 'cent')) return 3;
-        if (str_contains($t, 'deem')) return 2;
-        if (str_contains($t, 'pvt') || str_contains($t, 'priv')) return 1;
-        if (str_contains($t, 'govt')) return 0;
+        if (str_contains($t, 'cent'))
+            return 3;
+        if (str_contains($t, 'deem'))
+            return 2;
+        if (str_contains($t, 'pvt') || str_contains($t, 'priv'))
+            return 1;
+        if (str_contains($t, 'govt'))
+            return 0;
 
-        if (str_contains($sheetName, 'central')) return 3;
-        if (str_contains($sheetName, 'deemed')) return 2;
-        if (str_contains($sheetName, 'pvt')) return 1;
+        if (str_contains($sheetName, 'central'))
+            return 3;
+        if (str_contains($sheetName, 'deemed'))
+            return 2;
+        if (str_contains($sheetName, 'pvt'))
+            return 1;
         return 0; // default govt
     }
 
@@ -870,35 +998,63 @@ class UpdateClientMissingData extends Command
     {
         $cleaned = $this->normalizeName($name);
         $stop = [
-            'government', 'medical', 'college', 'hospital', 'institute', 'sciences', 'research',
-            'centre', 'center', 'and', 'the', 'of', 'for', 'in', 'dist', 'district', 'city',
-            'state', 'university', 'society', 'trust', 'memorial', 'pvt', 'ltd', 'road', 'campus'
+            'government',
+            'medical',
+            'college',
+            'hospital',
+            'institute',
+            'sciences',
+            'research',
+            'centre',
+            'center',
+            'and',
+            'the',
+            'of',
+            'for',
+            'in',
+            'dist',
+            'district',
+            'city',
+            'state',
+            'university',
+            'society',
+            'trust',
+            'memorial',
+            'pvt',
+            'ltd',
+            'road',
+            'campus'
         ];
         $tokens = array_filter(explode(' ', $cleaned));
         $filtered = [];
         foreach ($tokens as $t) {
-            if (strlen($t) > 2 && !in_array($t, $stop)) $filtered[] = $t;
+            if (strlen($t) > 2 && !in_array($t, $stop))
+                $filtered[] = $t;
         }
         return array_values($filtered);
     }
 
     private function cleanText(?string $str): string
     {
-        if (!$str) return '';
+        if (!$str)
+            return '';
         $str = str_replace(["\xc2\xa0", "\xa0"], ' ', $str);
         return trim(preg_replace('/\s+/', ' ', $str));
     }
 
     private function extractEmail(?string $str): ?string
     {
-        if (!$str) return null;
-        if (preg_match('/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/', $str, $m)) return $m[0];
+        if (!$str)
+            return null;
+        if (preg_match('/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/', $str, $m))
+            return $m[0];
         return null;
     }
 
     private function cleanContact(?string $str): ?string
     {
-        if (!$str) return null;
+        if (!$str)
+            return null;
         $cleaned = trim(str_replace(["\r", "\n"], ', ', $str));
         return substr($cleaned, 0, 255);
     }
