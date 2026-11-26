@@ -513,6 +513,16 @@ class UpdateClientMissingData extends Command
         }
 
         // 13. Kerala Private duplicates
+        $deactivate = function ($id, $reason = 'Inactive') {
+            $c = College::find($id);
+            if ($c) {
+                $c->slug = 'deact-old-' . $c->college_id . '-' . substr(md5(uniqid()), 0, 6);
+                $c->is_active = 0;
+                $c->college_name = $c->college_name . " [$reason]";
+                $c->save();
+            }
+        };
+
         $mergePair(141, 4, 'MES Medical College, Perinthalmanna, Malappuram', 'mes-medical-college-perinthalmanna-malappuram');
         $c22 = College::find(22);
         if ($c22) {
@@ -521,9 +531,88 @@ class UpdateClientMissingData extends Command
             $c22->save();
         }
         $mergePair(138, 18, 'Azeezia Institute of Medical Sciences, Meyyannoor, Kollam', 'azeezia-institute-of-medical-sciences-meyyannoor-kollam');
+        $mergePair(138, 75, 'Azeezia Institute of Medical Sciences, Meyyannoor, Kollam', 'azeezia-institute-of-medical-sciences-meyyannoor-kollam');
         $mergePair(134, 95, 'Believers Church Medical College Hospital, Thiruvalla', 'believers-church-medical-college-hospital-thiruvalla');
+        $mergePair(150, 1, 'Dr. Somervell Memorial CSI Medical College, Karakonam (SMC)', 'dr-somervell-memorial-csi-medical-college-karakonam-smc');
 
-        // 14. Haryana Duplicate
+        // Kerala Al-Azhar & Amrita
+        $mergePair(152, 16, 'Al Azhar Medical College, Thodupuzha (AAM)', 'al-azhar-medical-college-thodupuzha-aam', ['city' => 'Thodupuzha', 'place' => 'Perumpillichira, Thodupuzha']);
+        $deactivate(73, 'Dental College');
+        $mergePair(153, 89, 'Amrita Institute of Medical Sciences (Amrita Hospital), Kochi', 'amrita-institute-of-medical-sciences-kochi', ['city' => 'Kochi', 'place' => 'Ponekkara, Edappally, Kochi']);
+        $deactivate(118, 'Old test entry');
+        $deactivate(10, 'Dental College');
+        $deactivate(71, 'Dental College');
+
+        // Kerala Other Private Duplicates & Rescue Images
+        $mergePair(135, 3, 'Jubilee Mission Medical College & Research Institute, Thrissur (JMC)', 'jubilee-mission-medical-college-research-institute-thrissur-jmc');
+        $mergePair(144, 5, 'Pushpagiri Institute of Medical Sciences and Research Centre, Tiruvalla (PIM)', 'pushpagiri-institute-of-medical-sciences-and-research-centre-tiruvalla-pim');
+        $mergePair(146, 6, 'Sree Gokulam Medical College & Research Foundation, Venjaramoodu, Trivandrum (SGC)', 'sree-gokulam-medical-college-research-foundation-venjaramoodu-trivandrum-sgc');
+        $mergePair(151, 19, "Dr. Moopen's Medical College, Meppadi, Wayanad (DMM)", 'dr-moopens-medical-college-meppadi-wayanad-dmm');
+        $mergePair(137, 92, 'Travancore Medical College, Umayanalloor, Kollam (TRA)', 'travancore-medical-college-umayanalloor-kollam-tra');
+        $deactivate(97, 'Duplicate Travancore');
+        $mergePair(139, 98, 'Malabar Medical College Hospital & Research Centre, Modakkallur, Kozhikode (MMC)', 'malabar-medical-college-hospital-research-centre-modakkallur-kozhikode-mmc');
+        $mergePair(143, 99, 'Mount Zion Medical College, Chayalode, Ezhamkulam, Adoor, Pathanamthitta (MZM)', 'mount-zion-medical-college-chayalode-ezhamkulam-adoor-pathanamthitta-mzm');
+        $mergePair(145, 88, 'Sree Uthradom Thirunal Academy of Medical Sciences, Vencode, Vattappara, Thiruvananthapuram (SUT)', 'sree-uthradom-thirunal-academy-of-medical-sciences-vattappara-sut');
+        $deactivate(100, 'Duplicate SUT');
+        $mergePair(147, 101, 'Sree Narayana Institute of Medical Sciences, Chalakka, Ernakulam. (SIM)', 'sree-narayana-institute-of-medical-sciences-chalakka-ernakulam-sim');
+
+        // Deactivate remaining Kerala Dental Colleges
+        foreach ([72, 76, 77, 79, 80, 81, 84, 86, 90, 91, 93] as $did) {
+            $deactivate($did, 'Dental College');
+        }
+
+        // 14. Tamil Nadu Duplicates & Rescue Images
+        $mergePair(859, 112, 'Arunai Medical College and Hospital, Mathur Tiruvannamalai', 'arunai-medical-college-mathur-tiruvannamalai');
+        $mergePair(860, 114, 'Indira Medical College & Hospitals, Thiruvallur', 'indira-medical-college-thiruvallur');
+        $mergePair(863, 262, 'Madha Medical College and Hospital, Thandalam, Chennai', 'madha-medical-college-thandalam-chennai');
+        $mergePair(885, 264, 'Panimalar Medical College Hospital & Research Institute, Chennai (Christian Minority)', 'panimalar-medical-college-hospital-research-institute-chennai');
+        $mergePair(864, 265, 'PSP Medical College Hospital and Research Institute, T.Nagar, Chennai', 'psp-medical-college-hospital-research-institute-chennai');
+        $mergePair(865, 269, 'Srinivasan Medical College and Hospital, Samayapuram Tiruchirappalli', 'srinivasan-medical-college-samayapuram-tiruchirappalli');
+        $mergePair(866, 270, 'St. Peters Medical College, Hospital and Research Institute, Hosur, Krishnagiri', 'st-peters-medical-college-hospital-research-institute-hosur');
+        $mergePair(867, 271, 'Swamy Vivekananda Medical College Hospital and Research Institute,Tiruchengode, Namakkal', 'swamy-vivekanandha-medical-college-hospital-namakkal');
+        $mergePair(862, 49, 'KMCH Institute of Health sciences & Research, Coimbatore', 'kmch-institute-of-health-sciences-research-coimbatore');
+        $mergePair(57, 272, 'Tagore Medical College & Hospital, Chennai', 'tagore-medical-college-hospital-chennai');
+        $mergePair(869, 56, 'Trichy SRM Medical College Hospital & Research Centre, Trichy (Telugu Linguistic Minority)', 'trichy-srm-medical-college-hospital-research-centre-trichy');
+        $mergePair(109, 259, 'Melmaruvathur Adhiparasakthi Institute of Medical Science and Research, Melmaruvathur', 'melmaruvathur-adhiparasakthi-institute-of-medical-sciences-melmaruvathur');
+        $deactivate(51, 'Pondicherry College');
+        $deactivate(70, 'Dental College');
+        $deactivate(279, 'VELS Dummy');
+
+        // 15. Chhattisgarh Duplicates & Rescue Images
+        $mergePair(886, 496, 'Bharat Ratna Late Shri Atal Bihari Vajpayee Memorial Government Medical College, Rajnandgaon', 'bharat-ratna-late-shri-atal-bihari-vajpayee-memorial-gmc-rajnandgaon', ['city' => 'Rajnandgaon']);
+        $mergePair(887, 501, 'Shrimati Indira Gandhi Memorial Government Medical College, Kanker', 'shrimati-indira-gandhi-memorial-government-medical-college-kanker', ['city' => 'Kanker']);
+
+        // 16. Himachal Pradesh Duplicates & Rescue Images
+        $mergePair(874, 731, 'Dr. Yashwant Singh Parmar Government Medical College, Nahan', 'dr-yashwant-singh-parmar-government-medical-college-nahan', ['city' => 'Nahan', 'place' => 'Nahan, Sirmour']);
+
+        // 17. Odisha Duplicates & Rescue Images
+        $mergePair(875, 644, 'Maharaja Jajati Keshari Medical College and Hospital, Jajpur', 'maharaja-jajati-keshari-medical-college-hospital-jajpur', ['city' => 'Jajpur']);
+
+        // 18. Maharashtra Duplicates & Rescue Images
+        $mergePair(879, 530, 'Government Medical College and Maharashtra Post Graduate Institute of Education and Research, Nashik', 'gmc-post-graduate-institute-nashik', ['city' => 'Nashik']);
+
+        // 19. Uttar Pradesh Duplicates & Rescue Images
+        $mergePair(882, 378, 'Dr. Bhimrao Ramji Ambedkar Government Medical College, Kannauj', 'dr-bhimrao-ramji-ambedkar-government-medical-college-kannauj', ['city' => 'Kannauj']);
+
+        // 20. Punjab Duplicates & Rescue Images
+        $mergePair(881, 715, 'RIMT Medical College and Hospital, Mandi Gobindgarh, Punjab', 'rimt-medical-college-and-hospital-mandi-gobindgarh-punjab', ['city' => 'Mandi Gobindgarh']);
+
+        // 21. Karnataka Cleanups
+        $deactivate(173, 'KEA Test Entry');
+        $jjm = College::find(199);
+        if ($jjm) {
+            $jjm->update([
+                'college_name' => 'JJM Medical College, Davangere',
+                'slug' => 'jjm-medical-college-davangere',
+                'city' => 'Davangere',
+                'place' => 'Davangere, Karnataka'
+            ]);
+        }
+
+        // 22. Andhra Pradesh Cleanups (Exclude old scraped GMC Machilipatnam not in client Excel)
+        $deactivate(287, 'Old test entry not in client Excel');
+
+        // 23. Haryana Duplicate
         $mergePair(636, 640, 'Maharishi Markandeshwar College Of Medical Sciences & Research- Sadopur', 'maharishi-markandeshwar-college-of-medical-sciences-research-sadopur');
     }
 
@@ -623,6 +712,21 @@ class UpdateClientMissingData extends Command
             ['total_seats' => 200]
         );
         $this->line("  ✓ Confirmed Jagannath Gupta Kolkata [ID {$jimsh->college_id}] active with cutoffs, contacts, 200 seats.");
+
+        // West Bengal Private: Jagannath Gupta North Kolkata
+        $jNorth = College::where('college_name', 'LIKE', '%Jagannath Gupta%')
+            ->where('college_name', 'LIKE', '%North%')
+            ->first();
+        if ($jNorth) {
+            $jNorth->update([
+                'college_name' => 'Jagannath Gupta Institute of Medical Sciences & Hospital, North Kolkata',
+                'place' => 'North Kolkata, West Bengal',
+                'city' => 'North Kolkata',
+                'state' => 'West Bengal',
+                'is_active' => 1,
+            ]);
+            $this->line("  ✓ Confirmed Jagannath Gupta North Kolkata [ID {$jNorth->college_id}] active with distinct city and location.");
+        }
 
         // Uttar Pradesh Deemed: Santhosh Medical College
         $this->info("Verifying UP Deemed: Santhosh Medical College, Ghaziabad...");
@@ -749,6 +853,19 @@ class UpdateClientMissingData extends Command
             'govt.t d medical collge alappuzha' => 132,
             'santhosh medical college, ghaziabad (deemed)' => 435,
             'jagannath gupta institute of medical sciences & hospital, north kolkata' => 810,
+            'pushpagiri institute of medical science thiruvalla' => 144,
+            'sut accademy of medical sciences thiruvananthapuram' => 145,
+            'amritha medical college' => 153,
+            'al azhar medical college thodupuzha' => 152,
+            'dr somervell memorial csi medical college karakonam' => 150,
+            'bharat ratna late shri atal bihari vajpayee memorial government medical college' => 886,
+            'shrimati indira gandhi memorial government medical college kanker' => 887,
+            'dr yashwant singh parmar government medical college' => 874,
+            'maharaja jajati keshari medical college and hospital jajpur' => 875,
+            'government medical college and maharashtra post graduate institute of education and research nashik' => 879,
+            'dr bhimrao ramji ambedkar government medical college kannauj' => 882,
+            'rimt medical college and hospital mandi gobindgarh punjab' => 881,
+            'maharishi markandeshwar institute of medical sciences research mullana ambala' => 636,
         ];
         if (isset($directMaps[$normRaw])) {
             $found = $this->allCollegesCache->firstWhere('college_id', $directMaps[$normRaw]);
