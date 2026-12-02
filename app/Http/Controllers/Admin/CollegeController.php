@@ -54,9 +54,16 @@ class CollegeController extends Controller
         return view('admin.colleges.create', compact('states', 'courses'));
     }
 
-    public function store(Request $request)
+    /**
+     * Validate college create/update request data and normalize courses into a comma-separated string.
+     */
+    private function validateCollege(Request $request): array
     {
-        $validated = $request->validate([
+        $coursesRules = is_array($request->input('courses'))
+            ? ['courses' => 'nullable|array', 'courses.*' => 'string|max:100']
+            : ['courses' => 'nullable|string'];
+
+        $validated = $request->validate(array_merge([
             'college_name'       => 'required|string|max:255',
             'state_id'           => 'required|exists:states,id',
             'college_type'       => 'required|in:0,1,2,3',
@@ -64,7 +71,6 @@ class CollegeController extends Controller
             'city'               => 'nullable|string|max:255',
             'about_us'           => 'nullable|string',
             'college_description'=> 'nullable|string',
-            'courses'            => 'nullable|string',
             'year_of_inspection' => 'nullable|string|max:10',
             'total_seats'        => 'nullable|integer',
             'hospital_beds'      => 'nullable|integer',
@@ -92,7 +98,21 @@ class CollegeController extends Controller
             'extra_image_1'      => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072',
             'extra_image_2'      => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072',
             'extra_image_3'      => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072',
-        ]);
+        ], $coursesRules));
+
+        if (is_array($validated['courses'] ?? null)) {
+            $courses = array_values(array_filter(array_map('trim', $validated['courses'])));
+            $validated['courses'] = !empty($courses) ? implode(', ', $courses) : null;
+        } elseif (!array_key_exists('courses', $validated)) {
+            $validated['courses'] = null;
+        }
+
+        return $validated;
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $this->validateCollege($request);
 
         $validated['slug']       = Str::slug($validated['college_name']);
         $validated['is_active']  = $request->has('is_active') ? 1 : 0;
@@ -143,43 +163,7 @@ class CollegeController extends Controller
     {
         $college = College::findOrFail($id);
 
-        $validated = $request->validate([
-            'college_name'       => 'required|string|max:255',
-            'state_id'           => 'required|exists:states,id',
-            'college_type'       => 'required|in:0,1,2,3',
-            'place'              => 'required|string|max:255',
-            'city'               => 'nullable|string|max:255',
-            'about_us'           => 'nullable|string',
-            'college_description'=> 'nullable|string',
-            'courses'            => 'nullable|string',
-            'year_of_inspection' => 'nullable|string|max:10',
-            'total_seats'        => 'nullable|integer',
-            'hospital_beds'      => 'nullable|integer',
-            'college_fees'       => 'nullable|string|max:100',
-            'website_link'       => 'nullable|url|max:255',
-            'remarks'            => 'nullable|string',
-            'general_rank'       => 'nullable|integer',
-            'obc_rank'           => 'nullable|integer',
-            'sc_rank'            => 'nullable|integer',
-            'st_rank'            => 'nullable|integer',
-            'cutoff_year'        => 'nullable|integer',
-            'seo_text'           => 'nullable|string',
-            'college_image'      => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072',
-            'college_banner'     => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
-            'gallery_images.*'   => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072',
-            'dean_name'          => 'nullable|string|max:255',
-            'dean_email'         => 'nullable|email|max:255',
-            'dean_contact'       => 'nullable|string|max:255',
-            'principal_name'     => 'nullable|string|max:255',
-            'principal_email'    => 'nullable|email|max:255',
-            'principal_contact'  => 'nullable|string|max:255',
-            'nodal_name'         => 'nullable|string|max:255',
-            'nodal_email'        => 'nullable|email|max:255',
-            'nodal_contact'      => 'nullable|string|max:255',
-            'extra_image_1'      => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072',
-            'extra_image_2'      => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072',
-            'extra_image_3'      => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072',
-        ]);
+        $validated = $this->validateCollege($request);
 
         $validated['updated_by'] = auth()->id();
         $validated['is_active']  = $request->has('is_active') ? 1 : 0;
